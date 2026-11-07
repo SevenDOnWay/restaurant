@@ -2,11 +2,10 @@ package org.example.backend;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -19,6 +18,10 @@ public class DatabaseTestController {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    /**
+     * Quick health check / connection test
+     * GET http://localhost:8080/api/test/db
+     */
     @GetMapping("/db")
     public ResponseEntity<Map<String, Object>> testDatabaseConnection() {
         Map<String, Object> response = new HashMap<>();
@@ -37,6 +40,35 @@ public class DatabaseTestController {
             response.put("status", "ERROR");
             response.put("message", "Failed to connect to database: " + e.getMessage());
             return ResponseEntity.internalServerError().body(response);
+        }
+    }
+
+    /**
+     * Run custom SQL queries from Postman for testing
+     * POST http://localhost:8080/api/test/query
+     * Body: { "query": "SELECT NOW();" }
+     */
+    @PostMapping("/query")
+    public ResponseEntity<Map<String, Object>> executeCustomQuery(@RequestBody Map<String, String> request) {
+        Map<String, Object> response = new HashMap<>();
+        String sql = request.get("query");
+
+        if (sql == null || sql.trim().isEmpty()) {
+            response.put("status", "ERROR");
+            response.put("message", "Request body must contain 'query' field, e.g. { \"query\": \"SELECT current_database();\" }");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
+            response.put("status", "SUCCESS");
+            response.put("count", rows.size());
+            response.put("data", rows);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("status", "ERROR");
+            response.put("message", "Query execution failed: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
         }
     }
 }
