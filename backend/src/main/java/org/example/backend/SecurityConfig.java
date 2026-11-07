@@ -14,8 +14,8 @@ public class SecurityConfig {
 	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 		http
 				.authorizeHttpRequests(auth -> auth
-						// Allow public access to React static assets
-						.requestMatchers("/", "/index.html", "/assets/**", "/*.svg", "/favicon.ico").permitAll()
+						// Allow public access to React static assets and test API
+						.requestMatchers("/", "/index.html", "/assets/**", "/*.svg", "/favicon.ico", "/api/test/**").permitAll()
 						// Protect your future API endpoints
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().permitAll()
