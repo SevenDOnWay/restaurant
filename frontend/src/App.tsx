@@ -1,91 +1,56 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from './auth-context'
+import AuthModal from './components/AuthModal'
+import Booking from './pages/Booking'
 
-function App() {
-  const [currentPage, setCurrentPage] = useState<'menu' | 'book-seat' | 'login'>('menu')
+export default function App() {
+  const { user, logout } = useAuth()
+  const [authOpen, setAuthOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const afterLogin = useRef<(() => void) | null>(null)
+
+  function openAuth(why = '', after?: () => void) {
+    setReason(why)
+    afterLogin.current = after ?? null
+    setAuthOpen(true)
+  }
+
+  function closeAuth() {
+    afterLogin.current = null
+    setAuthOpen(false)
+  }
+
+  function onLoggedIn() {
+    const next = afterLogin.current
+    afterLogin.current = null
+    setAuthOpen(false)
+    next?.()
+  }
 
   return (
-    <div>
-      {/* Navigation Bar */}
-      <nav>
-        <button onClick={() => setCurrentPage('menu')}>Menu</button>
-        <button onClick={() => setCurrentPage('book-seat')}>Book Seat</button>
-        <button onClick={() => setCurrentPage('login')}>Login</button>
+    <>
+      <nav className="nav">
+        <NavLink to="/" end className="nav-link active">Book a table</NavLink>
+        <span className="nav-spacer" />
+        {user ? (
+          <>
+            <span className="nav-user">{user.name}</span>
+            <button className="btn btn-ghost" onClick={logout}>Log out</button>
+          </>
+        ) : (
+          <button className="btn btn-ghost" onClick={() => openAuth()}>Log in</button>
+        )}
       </nav>
 
-      <hr />
-
-      {/* Pages */}
       <main>
-        {currentPage === 'menu' && (
-          <section>
-            <h1>Menu</h1>
-            <ul>
-              <li>
-                <strong>Burger</strong> - $10
-                <p>Delicious grilled beef burger with lettuce and tomato.</p>
-              </li>
-              <li>
-                <strong>Pizza</strong> - $15
-                <p>Classic Margherita pizza with fresh mozzarella and basil.</p>
-              </li>
-              <li>
-                <strong>Pasta</strong> - $12
-                <p>Creamy Alfredo pasta with parmesan cheese.</p>
-              </li>
-            </ul>
-          </section>
-        )}
-
-        {currentPage === 'book-seat' && (
-          <section>
-            <h1>Book a Seat</h1>
-            <form onSubmit={(e) => e.preventDefault()}>
-              <div>
-                <label>Name: </label>
-                <input type="text" placeholder="Enter your name" />
-              </div>
-              <br />
-              <div>
-                <label>Date: </label>
-                <input type="date" />
-              </div>
-              <br />
-              <div>
-                <label>Time: </label>
-                <input type="time" />
-              </div>
-              <br />
-              <div>
-                <label>Guests: </label>
-                <input type="number" min="1" defaultValue="2" />
-              </div>
-              <br />
-              <button type="submit">Reserve</button>
-            </form>
-          </section>
-        )}
-
-        {currentPage === 'login' && (
-          <section>
-            <h1>Login</h1>
-            <form onSubmit={(e) => e.preventDefault()}>
-              <div>
-                <label>Email: </label>
-                <input type="email" placeholder="Enter email" />
-              </div>
-              <br />
-              <div>
-                <label>Password: </label>
-                <input type="password" placeholder="Enter password" />
-              </div>
-              <br />
-              <button type="submit">Login</button>
-            </form>
-          </section>
-        )}
+        <Routes>
+          <Route path="/" element={<Booking openAuth={openAuth} />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
-    </div>
+
+      <AuthModal open={authOpen} reason={reason} onClose={closeAuth} onSuccess={onLoggedIn} />
+    </>
   )
 }
-
-export default App
