@@ -1,0 +1,209 @@
+import { useState, type FormEvent } from 'react'
+import { api } from '../api'
+import { useAuth } from '../auth-context'
+
+type Props = { openAuth: (reason: string, after?: () => void) => void }
+
+type BookingForm = {
+  date: string
+  time: string
+  guests: number
+  area: string
+  phone: string
+  note: string
+}
+
+const LUNCH = ['11:00', '11:30', '12:00', '12:30', '13:00', '13:30']
+const DINNER = ['17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30']
+const AREAS = ['Indoor', 'Outdoor', 'Private room']
+
+const isoLocal = (d: Date) => d.toLocaleDateString('en-CA') // YYYY-MM-DD, local time
+const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
+
+export default function Booking({ openAuth }: Props) {
+  const { user } = useAuth()
+
+  const [days] = useState(() =>
+    Array.from({ length: 7 }, (_, i) => {
+      const d = new Date()
+      d.setDate(d.getDate() + i)
+      return {
+        iso: isoLocal(d),
+        label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short' }),
+        num: d.getDate(),
+      }
+    }),
+  )
+  const [nowMin] = useState(() => {
+    const n = new Date()
+    return n.getHours() * 60 + n.getMinutes()
+  })
+  const today = days[0].iso
+
+  const [form, setForm] = useState<BookingForm>({
+    date: today, time: '', guests: 2, area: 'Anywhere', phone: '', note: '',
+  })
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [done, setDone] = useState(false)
+
+  // A slot is unavailable if it starts within 30 minutes (or already passed) today.
+  const isPast = (date: string, time: string) => date === today && minutes(time) < nowMin + 30
+
+  function update(patch: Partial<BookingForm>) {
+    setDone(false)
+    setMsg(null)
+    setForm(f => ({ ...f, ...patch }))
+  }
+
+  function setDate(date: string) {
+    update({ date, time: form.time && isPast(date, form.time) ? '' : form.time })
+  }
+
+  async function submit(data: BookingForm) {
+    setLoading(true)
+    setMsg(null)
+    try {
+      await api('/bookings', { method: 'POST', body: JSON.stringify(data) })
+      setDone(true)
+      setMsg({ ok: true, text: 'Table booked. See you soon!' })
+    } catch (err) {
+      setMsg({ ok: false, text: (err as Error).message })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    const data = form
+    if (!user) {
+      // Keep the choices; finish the booking automatically once the user logs in.
+      openAuth('Log in to confirm your table. Your choices are saved.', () => submit(data))
+      return
+    }
+    submit(data)
+  }
+
+  const prettyDate = form.date
+    ? new Date(`${form.date}T00:00`).toLocaleDateString('en-GB', {
+        weekday: 'long', day: 'numeric', month: 'long',
+      })
+    : 'Choose a date'
+
+  const slotGroup = (title: string, list: string[]) => (
+    <div className="slot-group">
+      <p className="slot-group-title">{title}</p>
+      <div className="chips">
+        {list.map(t => {
+          const past = isPast(form.date, t)
+          return (
+            <label className={`chip${past ? ' disabled' : ''}`} key={t}>
+              <input type="radio" name="time" value={t} required disabled={past}
+                checked={form.time === t} onChange={() => update({ time: t })} />
+              <span>{t}</span>
+            </label>
+          )
+        })}
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <h1>Book a table</h1>
+        <p>Choose when, how many, and where you'd like to sit.</p>
+      </header>
+
+      <div className="booking">
+        <form className="form" onSubmit={onSubmit}>
+          <fieldset className="field">
+            <legend>Date</legend>
+            <div className="chips">
+              {days.map(d => (
+                <label className="chip chip-date" key={d.iso}>
+                  <input type="radio" name="date" value={d.iso}
+                    checked={form.date === d.iso} onChange={() => setDate(d.iso)} />
+                  <span><small>{d.label}</small><b>{d.num}</b></span>
+                </label>
+              ))}
+            </div>
+            <label className="inline-field">
+              <span>Another date</span>
+              <input type="date" min={today} required value={form.date}
+                onChange={e => e.target.value && setDate(e.target.value)} />
+            </label>
+          </fieldset>
+
+          <fieldset className="field">
+            <legend>Time</legend>
+            {slotGroup('Lunch', LUNCH)}
+            {slotGroup('Dinner', DINNER)}
+            {form.date === today && <p className="hint">Past times are greyed out.</p>}
+          </fieldset>
+
+          <fieldset className="field">
+            <legend>Guests</legend>
+            <div className="stepper">
+              <button type="button" aria-label="Fewer guests" disabled={form.guests <= 1}
+                onClick={() => update({ guests: form.guests - 1 })}>−</button>
+              <output aria-live="polite">{form.guests}</output>
+              <button type="button" aria-label="More guests" disabled={form.guests >= 20}
+                onClick={() => update({ guests: form.guests + 1 })}>+</button>
+            </div>
+            {form.guests > 10 && <p className="hint">For groups over 10 we may call to confirm.</p>}
+          </fieldset>
+
+          <fieldset className="field">
+            <legend>Seating</legend>
+            <div className="chips">
+              {AREAS.map(a => (
+                <label className="chip" key={a}>
+                  <input type="radio" name="area" value={a} checked={form.area === a}
+                    onChange={() => update({ area: a })} />
+                  <span>{a}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="form-row">
+            <div className="field">
+              <label htmlFor="phone">Phone (optional)</label>
+              <input id="phone" type="tel" autoComplete="tel" placeholder="So we can reach you"
+                value={form.phone} onChange={e => update({ phone: e.target.value })} />
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="note">Note for the kitchen</label>
+            <textarea id="note" placeholder="Allergies, high chair, birthday…"
+              value={form.note} onChange={e => update({ note: e.target.value })} />
+          </div>
+
+          {msg && <p className={`notice ${msg.ok ? 'ok' : 'error'}`} role="alert">{msg.text}</p>}
+          <button className="btn" disabled={loading}>
+            {loading ? 'Booking…' : user ? 'Book table' : 'Continue'}
+          </button>
+        </form>
+
+        <aside className={`slip${done ? ' confirmed' : ''}`} aria-label="Reservation summary">
+          <p className="slip-title">{done ? 'Confirmed' : 'Your reservation'}</p>
+          <p className="slip-guests">
+            {form.guests}<small>{form.guests === 1 ? 'guest' : 'guests'}</small>
+          </p>
+          <hr className="slip-rule" />
+          <dl>
+            <div><dt>Date</dt><dd>{prettyDate}</dd></div>
+            <div><dt>Time</dt><dd>{form.time || 'Choose a time'}</dd></div>
+            <div><dt>Seating</dt><dd>{form.area}</dd></div>
+          </dl>
+          <p className="slip-name">
+            {user ? `Under the name ${user.name}` : 'You will log in to confirm.'}
+          </p>
+        </aside>
+      </div>
+    </div>
+  )
+}
