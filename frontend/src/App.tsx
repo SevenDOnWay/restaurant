@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react'
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth-context'
 import AuthModal from './components/AuthModal'
+import Home from './components/Home'
+import Menu from './components/Menu'
+import Navbar from './components/Navbar'
 import Booking from './pages/Booking'
 
 export default function App() {
@@ -30,26 +33,15 @@ export default function App() {
 
   return (
     <>
-      <nav className="nav">
-        <NavLink to="/" end className="nav-link active">Book a table</NavLink>
-        <span className="nav-spacer" />
-        {user ? (
-          <>
-            <span className="nav-user">{user.name}</span>
-            <button className="btn btn-ghost" onClick={logout}>Log out</button>
-          </>
-        ) : (
-          <button className="btn btn-ghost" onClick={() => openAuth()}>Log in</button>
-        )}
-      </nav>
-
+      <Navbar user={user} onLogin={() => openAuth()} onLogout={logout} />
       <main>
         <Routes>
-          <Route path="/" element={<Booking openAuth={openAuth} />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/menu" element={<Menu />} />
+          <Route path="/booking" element={<Booking openAuth={openAuth} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-
       <AuthModal open={authOpen} reason={reason} onClose={closeAuth} onSuccess={onLoggedIn} />
     </>
   )
