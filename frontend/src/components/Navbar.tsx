@@ -63,9 +63,9 @@ export default function Navbar({ onLogin }: Props) {
               aria-expanded={staffMenuOpen}
               aria-haspopup="true"
             >
-              <span>⚙️ Staff Hub</span>
+              <span>Staff Hub</span>
               <span className={`staff-role-pill role-${currentRole.toLowerCase()}`}>{currentRole}</span>
-              <span className="dropdown-arrow">{staffMenuOpen ? '▲' : '▼'}</span>
+              <span className="dropdown-arrow">{staffMenuOpen ? '^' : 'v'}</span>
             </button>
 
             {staffMenuOpen && (
@@ -97,7 +97,6 @@ export default function Navbar({ onLogin }: Props) {
                       setStaffMenuOpen(false)
                     }}
                   >
-                    <span className="link-icon">📊</span>
                     <div>
                       <strong>Admin Dashboard</strong>
                       <small>Revenue, best sellers, low stock, ratings</small>
@@ -112,7 +111,6 @@ export default function Navbar({ onLogin }: Props) {
                       setStaffMenuOpen(false)
                     }}
                   >
-                    <span className="link-icon">💳</span>
                     <div>
                       <strong>Cashier POS</strong>
                       <small>Floor plan, reservations, unpaid orders</small>
@@ -127,7 +125,6 @@ export default function Navbar({ onLogin }: Props) {
                       setStaffMenuOpen(false)
                     }}
                   >
-                    <span className="link-icon">🍳</span>
                     <div>
                       <strong>Kitchen Display</strong>
                       <small>Line queues, ticket progress, rush timers</small>

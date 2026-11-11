@@ -76,7 +76,7 @@ export default function KitchenStatsBar({
           onClick={onSimulateTicket}
           title="Push new ticket into kitchen queue"
         >
-          ➕ Push New Order
+          New Order Ticket
         </button>
 
         <button type="button" className="btn-ghost-sm" onClick={onReset} title="Reset demo queue">

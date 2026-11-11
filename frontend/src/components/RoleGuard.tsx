@@ -19,7 +19,6 @@ export default function RoleGuard({ role, children }: Props) {
   return (
     <div className="page role-guard-page">
       <div className="role-guard-card">
-        <span className="role-guard-icon">🔒</span>
         <h2>Access Restricted</h2>
         <p>
           This screen requires <strong>{role}</strong> privileges.

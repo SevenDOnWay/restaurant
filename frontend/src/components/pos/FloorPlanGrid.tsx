@@ -8,11 +8,11 @@ type Props = {
   onChangeStatus: (tableId: string, status: TableStatus) => void
 }
 
-const STATUS_CONFIG: Record<TableStatus, { label: string; class: string; icon: string }> = {
-  AVAILABLE: { label: 'Available', class: 'table-status-available', icon: '🟢' },
-  OCCUPIED: { label: 'Occupied', class: 'table-status-occupied', icon: '🟠' },
-  RESERVED: { label: 'Reserved', class: 'table-status-reserved', icon: '🔵' },
-  OUT_OF_SERVICE: { label: 'Out of Service', class: 'table-status-out', icon: '⚪' },
+const STATUS_CONFIG: Record<TableStatus, { label: string; class: string }> = {
+  AVAILABLE: { label: 'Available', class: 'table-status-available' },
+  OCCUPIED: { label: 'Occupied', class: 'table-status-occupied' },
+  RESERVED: { label: 'Reserved', class: 'table-status-reserved' },
+  OUT_OF_SERVICE: { label: 'Out of Service', class: 'table-status-out' },
 }
 
 export default function FloorPlanGrid({
@@ -85,7 +85,7 @@ export default function FloorPlanGrid({
             >
               <div className="table-top">
                 <span className="table-num">{t.tableNumber}</span>
-                <span className="table-capacity">👥 {t.capacity}</span>
+                <span className="table-capacity">{t.capacity} seats</span>
               </div>
 
               <div className="table-mid">

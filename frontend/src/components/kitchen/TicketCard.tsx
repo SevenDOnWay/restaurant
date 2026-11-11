@@ -37,14 +37,14 @@ export default function TicketCard({
 
         <div className="ticket-timer-wrap">
           <span className={`elapsed-timer ${getElapsedBadgeClass(ticket.elapsedMinutes)}`}>
-            ⏱ {ticket.elapsedMinutes}m ago
+            {ticket.elapsedMinutes}m elapsed
           </span>
           <span className="ticket-id-tag">#{ticket.ticketId}</span>
         </div>
       </div>
 
       <div className="ticket-server-sub">
-        Server: <strong>{ticket.serverName}</strong> • Ordered @ {ticket.createdAt}
+        Server: <strong>{ticket.serverName}</strong> | Ordered @ {ticket.createdAt}
       </div>
 
       {/* Touch-Friendly Line Items */}
@@ -65,14 +65,14 @@ export default function TicketCard({
                 <span className="item-qty">{item.quantity}x</span>
                 <div>
                   <strong className="item-name">{item.dishName}</strong>
-                  {item.modifiers && <span className="item-mod">⚠ {item.modifiers}</span>}
+                  {item.modifiers && <span className="item-mod">Note: {item.modifiers}</span>}
                 </div>
               </div>
 
               <div className="item-status-pill">
-                {isReady && <span className="status-label ready">✓ READY</span>}
-                {isCooking && <span className="status-label cooking">🍳 COOKING</span>}
-                {!isReady && !isCooking && <span className="status-label queued">⏳ QUEUED</span>}
+                {isReady && <span className="status-label ready">READY</span>}
+                {isCooking && <span className="status-label cooking">COOKING</span>}
+                {!isReady && !isCooking && <span className="status-label queued">QUEUED</span>}
               </div>
             </button>
           )
@@ -86,7 +86,7 @@ export default function TicketCard({
           className={`btn-bump-ticket ${allReady ? 'btn-bump-ready' : ''}`}
           onClick={() => onBumpTicket(ticket.ticketId)}
         >
-          {allReady ? '✓ Bump Completed Ticket' : 'Mark All Ready'}
+          {allReady ? 'Bump Ticket' : 'Mark All Ready'}
         </button>
       </div>
     </div>

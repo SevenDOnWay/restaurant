@@ -70,7 +70,7 @@ export default function KitchenKDS() {
     const { newTicket, allTickets } = simulateIncomingTicket()
     setTickets(allTickets)
     setNewTicketId(newTicket.ticketId)
-    setSilentAlertNotice(`🔔 New incoming ticket #${newTicket.ticketId} for Table ${newTicket.tableNumber}`)
+    setSilentAlertNotice(`Incoming ticket #${newTicket.ticketId} for Table ${newTicket.tableNumber}`)
 
     // Clear alert and highlight after 6 seconds
     setTimeout(() => {
@@ -113,7 +113,7 @@ export default function KitchenKDS() {
       {/* Top Header */}
       <div className="kds-top-bar">
         <div>
-          <span className="eyebrow">BACK OF HOUSE • KITCHEN DISPLAY SYSTEM</span>
+          <span className="eyebrow">BACK OF HOUSE | KITCHEN DISPLAY SYSTEM</span>
           <h1>Cook / Kitchen Display</h1>
           <p className="page-desc">
             Live queue lines for QUEUED and COOKING items (idx_oi_kitchen_queue). Tap cards to advance.
@@ -142,11 +142,10 @@ export default function KitchenKDS() {
       {/* Large Ticket Cards Grid */}
       {filteredTickets.length === 0 ? (
         <div className="empty-kds-state">
-          <span className="empty-chef-icon">👨‍🍳</span>
-          <h3>Kitchen Queue is Clear!</h3>
+          <h3>Kitchen Queue is Clear</h3>
           <p>No tickets currently in this view. Click "Push New Order" to simulate incoming kitchen tasks.</p>
           <button type="button" className="btn-simulate-ticket" onClick={handleSimulateIncoming}>
-            ➕ Push New Order Ticket
+            Push New Order Ticket
           </button>
         </div>
       ) : (
