@@ -37,7 +37,7 @@ export default function TicketCard({
 
         <div className="ticket-timer-wrap">
           <span className={`elapsed-timer ${getElapsedBadgeClass(ticket.elapsedMinutes)}`}>
-            {ticket.elapsedMinutes}m elapsed
+            {ticket.elapsedMinutes}m
           </span>
           <span className="ticket-id-tag">#{ticket.ticketId}</span>
         </div>
