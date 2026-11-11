@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { useAuth } from '../auth-context'
+import '../styles/booking.css'
 
 type Props = { openAuth: (reason: string, after?: () => void) => void }
 

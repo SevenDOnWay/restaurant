@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import '../styles/menu.css'
 
 const dishes = [
   { name: 'Classic Burger', category: 'Burgers', price: '59,000₫', description: 'Beef patty, cheddar cheese, lettuce and our special sauce.', image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80', tag: 'Popular' },

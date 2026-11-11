@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import TicketCard from '../components/kitchen/TicketCard'
 import KitchenStatsBar from '../components/kitchen/KitchenStatsBar'
 import KitchenFilters from '../components/kitchen/KitchenFilters'
+import '../styles/kitchen.css'
 import {
   getKitchenTickets,
   advanceLineItemStatus,
