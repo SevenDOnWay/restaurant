@@ -3,6 +3,7 @@ import FloorPlanGrid from '../components/pos/FloorPlanGrid'
 import ReservationsSidebar from '../components/pos/ReservationsSidebar'
 import UnpaidQueue from '../components/pos/UnpaidQueue'
 import PaymentModal from '../components/pos/PaymentModal'
+import '../styles/pos.css'
 import {
   getTables,
   updateTableStatus,

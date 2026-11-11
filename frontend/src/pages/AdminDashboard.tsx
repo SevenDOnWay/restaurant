@@ -3,6 +3,7 @@ import RevenueChart from '../components/dashboard/RevenueChart'
 import BestSellersList from '../components/dashboard/BestSellersList'
 import LowStockAlerts from '../components/dashboard/LowStockAlerts'
 import RatingCards from '../components/dashboard/RatingCards'
+import '../styles/admin.css'
 import {
   getRevenueData,
   getBestSellers,

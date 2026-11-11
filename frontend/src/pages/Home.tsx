@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import '../styles/home.css'
 
 const highlights = [
   { icon: '🍗', title: 'Crispy & tasty', text: 'Golden, crunchy favorites made fresh for you.' },

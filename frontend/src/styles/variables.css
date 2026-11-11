@@ -1,0 +1,14 @@
+:root {
+  --tomato: #d63d26;
+  --tomato-dark: #a92a17;
+  --basil: #2b6a47;
+  --butter: #ffd36a;
+  --ink: #1f1b16;
+  --muted: #6b645b;
+  --line: #e4dfd6;
+  --wash: #f6f4f0;
+  --paper: #ffffff;
+  --radius: 10px;
+  --display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --body: 'Figtree', system-ui, sans-serif;
+}
