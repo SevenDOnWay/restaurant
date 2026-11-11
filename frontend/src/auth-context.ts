@@ -1,10 +1,18 @@
 import { createContext, useContext } from 'react'
 
-export type User = { name: string; email: string }
+export type UserRole = 'CUSTOMER' | 'ADMIN' | 'CASHIER' | 'COOK'
+
+export type User = {
+  name: string
+  email: string
+  role?: UserRole
+}
+
 export type AuthValue = {
   user: User | null
   login: (token: string, user: User) => void
   logout: () => void
+  setRole: (role: UserRole) => void
 }
 
 export const AuthContext = createContext<AuthValue | null>(null)
