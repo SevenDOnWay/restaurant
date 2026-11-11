@@ -10,6 +10,7 @@ import Menu from './pages/Menu'
 import AdminDashboard from './pages/AdminDashboard'
 import CashierPOS from './pages/CashierPOS'
 import KitchenKDS from './pages/KitchenKDS'
+import InventoryManagement from './pages/InventoryManagement'
 
 export default function App() {
   const { user, logout } = useAuth()
@@ -48,6 +49,14 @@ export default function App() {
             element={
               <RoleGuard role="ADMIN">
                 <AdminDashboard />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/inventory"
+            element={
+              <RoleGuard role="ADMIN">
+                <InventoryManagement />
               </RoleGuard>
             }
           />

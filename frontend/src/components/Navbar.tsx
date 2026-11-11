@@ -104,6 +104,20 @@ export default function Navbar({ onLogin }: Props) {
                   </NavLink>
 
                   <NavLink
+                    to="/inventory"
+                    className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
+                    onClick={() => {
+                      if (currentRole !== 'ADMIN') setRole('ADMIN')
+                      setStaffMenuOpen(false)
+                    }}
+                  >
+                    <div>
+                      <strong>Stock Inventory</strong>
+                      <small>Stock ledger, order by deficit, custom restock</small>
+                    </div>
+                  </NavLink>
+
+                  <NavLink
                     to="/pos"
                     className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
                     onClick={() => {
