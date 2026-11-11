@@ -9,6 +9,7 @@ import Home from './pages/Home'
 import Menu from './pages/Menu'
 import AdminDashboard from './pages/AdminDashboard'
 import CashierPOS from './pages/CashierPOS'
+import KitchenKDS from './pages/KitchenKDS'
 
 export default function App() {
   const { user, logout } = useAuth()
@@ -55,6 +56,14 @@ export default function App() {
             element={
               <RoleGuard role="CASHIER">
                 <CashierPOS />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/kitchen"
+            element={
+              <RoleGuard role="COOK">
+                <KitchenKDS />
               </RoleGuard>
             }
           />
