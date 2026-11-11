@@ -26,8 +26,7 @@ export default function UnpaidQueue({ orders, onOpenPayment }: Props) {
 
       {orders.length === 0 ? (
         <div className="empty-unpaid-state">
-          <span className="empty-icon">🎉</span>
-          <h4>All Orders Settled!</h4>
+          <h4>All Orders Settled</h4>
           <p>No unpaid tickets in queue.</p>
         </div>
       ) : (
@@ -55,7 +54,7 @@ export default function UnpaidQueue({ orders, onOpenPayment }: Props) {
 
               <div className="ticket-totals">
                 <div className="total-breakdown">
-                  <small>Subtotal: {order.subtotal.toLocaleString('vi-VN')}₫ • Tax (8%): {order.tax.toLocaleString('vi-VN')}₫</small>
+                  <small>Subtotal: {order.subtotal.toLocaleString('vi-VN')}₫ | Tax (8%): {order.tax.toLocaleString('vi-VN')}₫</small>
                   <div className="grand-total-row">
                     <span>Grand Total:</span>
                     <strong className="grand-total-val">{order.total.toLocaleString('vi-VN')}₫</strong>
@@ -66,7 +65,7 @@ export default function UnpaidQueue({ orders, onOpenPayment }: Props) {
                   className="pay-btn"
                   onClick={() => onOpenPayment(order)}
                 >
-                  💳 Settle Bill
+                  Settle Bill
                 </button>
               </div>
             </div>

@@ -18,7 +18,7 @@ export default function RatingCards({ ratings }: Props) {
           <p className="card-subtitle">Aggregated customer feedback from v_menu_item_ratings view</p>
         </div>
         <div className="overall-score-pill">
-          <span className="star-icon">★</span>
+          <span className="score-label">Score:</span>
           <strong>{avgOverall} / 5.0</strong>
           <small>({totalReviews.toLocaleString()} reviews)</small>
         </div>
@@ -34,14 +34,14 @@ export default function RatingCards({ ratings }: Props) {
                 <span className="rating-price">{dish.price}</span>
               </div>
               <div className="star-row">
-                <span className="star-score">★ {dish.avgRating.toFixed(2)}</span>
+                <span className="star-score">Rating: {dish.avgRating.toFixed(2)}</span>
                 <span className="reviews-count">({dish.totalReviews} reviews)</span>
                 <span className="satisfaction-pct">{dish.fiveStarPercent}% 5-star</span>
               </div>
               <div className="tag-pills">
                 {dish.tags.map(t => (
                   <span key={t} className="tag-pill">
-                    ✓ {t}
+                    {t}
                   </span>
                 ))}
               </div>

@@ -53,7 +53,7 @@ export default function AdminDashboard() {
       {/* Header Bar */}
       <div className="dashboard-top-bar">
         <div>
-          <span className="eyebrow">EXECUTIVE METRICS • STORE #01</span>
+          <span className="eyebrow">EXECUTIVE METRICS | STORE #01</span>
           <h1>Admin / Manager Dashboard</h1>
           <p className="page-desc">
             Real-time performance analytics across sales, inventory thresholds, and customer satisfaction.
@@ -66,7 +66,7 @@ export default function AdminDashboard() {
           </span>
           <span className="last-sync">Updated {lastRefreshed}</span>
           <button type="button" className="refresh-btn" onClick={refreshAll}>
-            ↻ Refresh
+            Refresh Data
           </button>
         </div>
       </div>

@@ -44,7 +44,7 @@ export default function LowStockAlerts({ items, onRestock, onReset }: Props) {
                   <td>
                     <strong>{item.itemName}</strong>
                     <div className="sub-text">
-                      {item.category} • {item.supplier}
+                      {item.category} | {item.supplier}
                     </div>
                   </td>
                   <td>
@@ -68,7 +68,7 @@ export default function LowStockAlerts({ items, onRestock, onReset }: Props) {
                       className="restock-btn"
                       onClick={() => onRestock(item.id, 50)}
                     >
-                      + Restock 50
+                      Restock (+50)
                     </button>
                   </td>
                 </tr>

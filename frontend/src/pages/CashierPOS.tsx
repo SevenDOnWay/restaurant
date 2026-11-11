@@ -82,7 +82,7 @@ export default function CashierPOS() {
       {/* Top Header */}
       <div className="pos-top-bar">
         <div>
-          <span className="eyebrow">FRONT OF HOUSE • CASHIER TERMINAL</span>
+          <span className="eyebrow">FRONT OF HOUSE | CASHIER TERMINAL</span>
           <h1>Cashier POS & Floor Management</h1>
           <p className="page-desc">
             Monitor table turn, check in reservations, and collect payments on open checks.
@@ -90,7 +90,7 @@ export default function CashierPOS() {
         </div>
 
         <div className="top-bar-actions">
-          {actionNotice && <span className="pos-notice-toast">✓ {actionNotice}</span>}
+          {actionNotice && <span className="pos-notice-toast">{actionNotice}</span>}
           <button type="button" className="btn-ghost-sm" onClick={handleReset}>
             Reset Demo State
           </button>

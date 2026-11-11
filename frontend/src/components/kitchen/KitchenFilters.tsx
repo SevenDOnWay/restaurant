@@ -37,8 +37,8 @@ export default function KitchenFilters({
       <div className="filter-pill-group type-group">
         {[
           { id: 'ALL', label: 'All Types' },
-          { id: 'DINE_IN', label: '🍽 Dine-In' },
-          { id: 'TAKEAWAY', label: '🛍 Takeaway' },
+          { id: 'DINE_IN', label: 'Dine-In' },
+          { id: 'TAKEAWAY', label: 'Takeaway' },
         ].map(item => (
           <button
             key={item.id}

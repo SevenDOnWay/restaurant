@@ -43,17 +43,16 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
         <div className="payment-modal-header">
           <div>
             <h3>Settle Bill — Table {order.tableNumber}</h3>
-            <span className="modal-sub">Order #{order.orderId} • Server: {order.waiterName}</span>
+            <span className="modal-sub">Order #{order.orderId} | Server: {order.waiterName}</span>
           </div>
           <button type="button" className="close-btn" onClick={onClose}>
-            ✕
+            Close
           </button>
         </div>
 
         {receiptSuccess ? (
           <div className="receipt-success-view">
-            <span className="success-icon">✅</span>
-            <h4>Payment Successful!</h4>
+            <h4>Payment Processed</h4>
             <p>
               Amount paid: <strong>{order.total.toLocaleString('vi-VN')}₫</strong> via {selectedMethod}
             </p>
@@ -75,10 +74,10 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
               <label>Select Payment Method:</label>
               <div className="method-button-grid">
                 {[
-                  { id: 'CASH', label: 'Cash', icon: '💵' },
-                  { id: 'CARD', label: 'Credit Card', icon: '💳' },
-                  { id: 'BANK_TRANSFER', label: 'Bank QR', icon: '📱' },
-                  { id: 'E_WALLET', label: 'E-Wallet', icon: '⚡' },
+                  { id: 'CASH', label: 'Cash' },
+                  { id: 'CARD', label: 'Credit Card' },
+                  { id: 'BANK_TRANSFER', label: 'Bank Transfer / QR' },
+                  { id: 'E_WALLET', label: 'E-Wallet' },
                 ].map(m => (
                   <button
                     key={m.id}
@@ -89,7 +88,6 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
                       if (m.id === 'CASH' && cashTendered === 0) setCashTendered(order.total)
                     }}
                   >
-                    <span className="method-btn-icon">{m.icon}</span>
                     <span>{m.label}</span>
                   </button>
                 ))}

@@ -179,91 +179,74 @@
 .text-danger { color: #dc2626; font-weight: 700; }
 .text-warning { color: #d97706; font-weight: 700; }
 
-.chart-container {
-  padding: 16px 0 12px;
+.area-chart-wrapper {
+  padding: 18px 0 10px;
   border-top: 1px dashed var(--line);
   border-bottom: 1px dashed var(--line);
   margin-bottom: 20px;
+  min-height: 300px;
 }
 
-.bar-chart {
-  display: flex;
-  align-items: flex-end;
-  gap: 18px;
-  height: 220px;
-  padding-top: 30px;
-}
-
-.chart-col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  position: relative;
-  height: 100%;
-}
-
-.bar-track {
-  flex: 1;
-  width: 100%;
-  max-width: 44px;
-  display: flex;
-  align-items: flex-end;
-  background: #f1ede6;
-  border-radius: 6px 6px 0 0;
-  overflow: hidden;
-}
-
-.bar-fill {
-  width: 100%;
-  display: flex;
-  flex-direction: column-reverse;
-  border-radius: 6px 6px 0 0;
-  transition: height 0.3s ease;
-}
-
-.bar-segment { width: 100%; }
-.card-bg { background: #2563eb; }
-.cash-bg { background: #16a34a; }
-.qr-bg { background: #d97706; }
-.ewallet-bg { background: #9333ea; }
-
-.chart-x-label {
-  font-size: 0.78rem;
-  color: var(--muted);
-  margin-top: 8px;
-  font-weight: 500;
-}
-
-.chart-val-label {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--ink);
-  margin-top: 2px;
-}
-
-.bar-tooltip {
-  display: none;
-  position: absolute;
-  top: -24px;
+.chart-custom-tooltip {
   background: var(--ink);
   color: #fff;
-  padding: 6px 10px;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  white-space: nowrap;
-  z-index: 10;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: 10px;
+  padding: 12px 16px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+  font-size: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  min-width: 220px;
 }
 
-.chart-col:hover .bar-tooltip {
-  display: block;
+.tooltip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+
+.tooltip-total {
+  font-weight: 800;
+  color: var(--butter);
+  font-size: 0.95rem;
+}
+
+.tooltip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.tooltip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.tooltip-label {
+  color: #d1cbbf;
+  flex: 1;
+}
+
+.tooltip-val {
+  font-weight: 700;
+  color: #fff;
 }
 
 .method-breakdown-legend {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
+  margin-bottom: 16px;
 }
 
 @media (max-width: 768px) {
@@ -277,12 +260,40 @@
   background: var(--wash);
   padding: 12px 14px;
   border-radius: 10px;
+  border: 1px solid var(--line);
 }
 
-.method-icon { font-size: 1.5rem; }
+.method-color-bar {
+  width: 5px;
+  height: 38px;
+  border-radius: 999px;
+}
+
 .method-details { display: flex; flex-direction: column; }
-.method-title { font-size: 0.8rem; color: var(--muted); }
+.method-title { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
 .method-pct { font-size: 0.75rem; color: var(--muted); font-weight: 600; margin-top: 1px; }
+
+.chart-footer-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--wash);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.trend-badge {
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
 
 /* Best Sellers */
 .badge-pill {
@@ -364,7 +375,7 @@
 
 /* Ratings */
 .overall-score-pill { display: flex; align-items: center; gap: 6px; background: #fef9c3; color: #854d0e; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 0.95rem; }
-.star-icon { color: #eab308; }
+.score-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #a16207; }
 .ratings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 .rating-card { display: flex; gap: 12px; border: 1px solid var(--line); padding: 12px; border-radius: 10px; background: var(--wash); }
 .rating-thumb { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; }

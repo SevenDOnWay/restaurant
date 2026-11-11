@@ -28,14 +28,14 @@ export default function ReservationsSidebar({ reservations, onSeat }: Props) {
               className={`reservation-item ${isSeated ? 'res-seated' : 'res-pending'}`}
             >
               <div className="res-time-badge">
-                <span className="res-clock">🕒</span>
+                <span className="res-label-small">Time</span>
                 <strong>{res.time}</strong>
               </div>
 
               <div className="res-details">
                 <div className="res-name-row">
                   <strong>{res.customerName}</strong>
-                  <span className="res-guests-tag">👥 {res.guests}p</span>
+                  <span className="res-guests-tag">{res.guests} guests</span>
                 </div>
                 <div className="res-sub-row">
                   <span>{res.phone}</span>
@@ -50,7 +50,7 @@ export default function ReservationsSidebar({ reservations, onSeat }: Props) {
 
               <div className="res-action">
                 {isSeated ? (
-                  <span className="res-status-pill seated">✓ Seated</span>
+                  <span className="res-status-pill seated">SEATED</span>
                 ) : (
                   <button
                     type="button"
