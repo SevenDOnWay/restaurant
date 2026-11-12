@@ -21,9 +21,11 @@ export default function AdminDashboard() {
   const [ratings, setRatings] = useState<MenuItemRating[]>([])
   const [lastRefreshed, setLastRefreshed] = useState<string>('')
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function refreshAll() {
     setIsRefreshing(true)
+    setError(null)
     try {
       const [revData, bestData, ratingData] = await Promise.all([
         getRevenueData(7),
@@ -34,7 +36,9 @@ export default function AdminDashboard() {
       setBestSellers(bestData)
       setRatings(ratingData)
       setLastRefreshed(new Date().toLocaleTimeString())
-    } catch (err) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to connect to backend server'
+      setError(msg)
       console.error('Failed to load dashboard data:', err)
     } finally {
       setIsRefreshing(false)
@@ -58,10 +62,16 @@ export default function AdminDashboard() {
         </div>
 
         <div className="top-bar-actions">
-          <span className="live-indicator">
-            <span className="pulse-dot" /> Live Data
-          </span>
-          <span className="last-sync">Updated {lastRefreshed}</span>
+          {error ? (
+            <span className="error-indicator">
+              <span className="error-dot" /> Disconnected
+            </span>
+          ) : (
+            <span className="live-indicator">
+              <span className="pulse-dot" /> Live Data
+            </span>
+          )}
+          {lastRefreshed && <span className="last-sync">Updated {lastRefreshed}</span>}
           <Link to="/inventory" className="secondary-button">
             Stock Inventory
           </Link>
@@ -76,16 +86,42 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Row 1: Revenue by Day & Payment Method (payments) */}
-      <section className="dash-section">
-        <RevenueChart data={revenue} />
-      </section>
+      {/* Error state display if backend call fails */}
+      {error ? (
+        <div className="dash-error-panel" role="alert">
+          <div className="dash-error-header">
+            <span className="badge-pill-danger">Service Unavailable</span>
+            <h3>Unable to Load Dashboard Data</h3>
+          </div>
+          <p className="dash-error-message">
+            <strong>Error details:</strong> {error}
+          </p>
+          <p className="dash-error-help">
+            The frontend could not retrieve live metrics from <code>/api/dashboard/*</code>. Please make sure the Spring Boot server is started on <code>http://localhost:8080</code> and connected to the database.
+          </p>
+          <button 
+            type="button" 
+            className="primary-button" 
+            onClick={refreshAll}
+            disabled={isRefreshing}
+          >
+            {isRefreshing ? 'Connecting...' : 'Retry Connection'}
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Row 1: Revenue by Day & Payment Method (payments) */}
+          <section className="dash-section">
+            <RevenueChart data={revenue} />
+          </section>
 
-      {/* Row 2: Best Sellers (order_items) & Menu Item Ratings (v_menu_item_ratings) */}
-      <section className="dash-two-col">
-        <BestSellersList items={bestSellers} />
-        <RatingCards ratings={ratings} />
-      </section>
+          {/* Row 2: Best Sellers (order_items) & Menu Item Ratings (v_menu_item_ratings) */}
+          <section className="dash-two-col">
+            <BestSellersList items={bestSellers} />
+            <RatingCards ratings={ratings} />
+          </section>
+        </>
+      )}
     </div>
   )
 }

@@ -21,12 +21,18 @@ export default function InventoryManagement() {
   const [customQuantities, setCustomQuantities] = useState<Record<string, number>>({})
   const [toastNotice, setToastNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState<boolean>(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function loadData() {
     setLoading(true)
+    setError(null)
     try {
       const data = await getLowStockItems()
       setItems(data)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to retrieve inventory items from server'
+      setError(msg)
+      setItems([])
     } finally {
       setLoading(false)
     }
@@ -47,19 +53,25 @@ export default function InventoryManagement() {
       const updated = await restockItem(itemId, amount)
       setItems(updated)
       showToast(`Restocked ${itemName} (+${amount})`)
-    } catch (err) {
-      console.error(err)
-      showToast(`Failed to restock ${itemName}`)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Restock request failed'
+      showToast(`Error: ${msg}`)
+      console.error('Restock error:', err)
     }
   }
 
   async function handleReset() {
+    setLoading(true)
+    setError(null)
     try {
       const reset = await resetLowStock()
       setItems(reset)
       showToast('Inventory re-synced with live ledger state')
-    } catch (err) {
-      console.error(err)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Sync request failed'
+      setError(msg)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -192,7 +204,31 @@ export default function InventoryManagement() {
         </div>
       </div>
 
-      {/* Summary KPI Cards */}
+      {/* Error state display if backend call fails */}
+      {error ? (
+        <div className="dash-error-panel" role="alert">
+          <div className="dash-error-header">
+            <span className="badge-pill-danger">Service Unavailable</span>
+            <h3>Unable to Load Stock Inventory</h3>
+          </div>
+          <p className="dash-error-message">
+            <strong>Error details:</strong> {error}
+          </p>
+          <p className="dash-error-help">
+            The frontend could not connect to <code>/api/inventory/items</code>. Please ensure the Spring Boot server is running on <code>http://localhost:8080</code> and connected to the Neon PostgreSQL database.
+          </p>
+          <button 
+            type="button" 
+            className="primary-button" 
+            onClick={loadData}
+            disabled={loading}
+          >
+            {loading ? 'Connecting...' : 'Retry Connection'}
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Summary KPI Cards */}
       <div className="inventory-stats-strip">
         <div className="inv-stat-card">
           <span className="inv-stat-label">Total Tracked Items</span>
@@ -448,6 +484,8 @@ export default function InventoryManagement() {
           </table>
         </div>
       </div>
+      </>
+      )}
     </div>
   )
 }
