@@ -48,7 +48,16 @@ export async function getMenuItemRatings(): Promise<MenuItemRating[]> {
   return [...initialMenuItemRatings].sort((a, b) => b.avgRating - a.avgRating)
 }
 
-export function getLowStockItems(): LowStockItem[] {
+export async function getLowStockItems(): Promise<LowStockItem[]> {
+  try {
+    const data = await api<LowStockItem[]>('/inventory/items')
+    if (Array.isArray(data) && data.length > 0) {
+      return data
+    }
+  } catch (err) {
+    console.warn('Backend API unavailable, using fallback inventory data:', err)
+  }
+
   const cached = localStorage.getItem(LOW_STOCK_KEY)
   if (cached) {
     try {
@@ -60,8 +69,20 @@ export function getLowStockItems(): LowStockItem[] {
   return initialLowStockList
 }
 
-export function restockItem(itemId: string, amount: number): LowStockItem[] {
-  const current = getLowStockItems()
+export async function restockItem(itemId: string, amount: number): Promise<LowStockItem[]> {
+  try {
+    const data = await api<LowStockItem[]>(`/inventory/items/${itemId}/restock`, {
+      method: 'POST',
+      body: JSON.stringify({ amount }),
+    })
+    if (Array.isArray(data) && data.length > 0) {
+      return data
+    }
+  } catch (err) {
+    console.warn('Backend API restock unavailable, using local update:', err)
+  }
+
+  const current = await getLowStockItems()
   const updated = current.map(item =>
     item.id === itemId
       ? {
@@ -75,7 +96,15 @@ export function restockItem(itemId: string, amount: number): LowStockItem[] {
   return updated
 }
 
-export function resetLowStock(): LowStockItem[] {
+export async function resetLowStock(): Promise<LowStockItem[]> {
   localStorage.removeItem(LOW_STOCK_KEY)
+  try {
+    const data = await api<LowStockItem[]>('/inventory/items')
+    if (Array.isArray(data) && data.length > 0) {
+      return data
+    }
+  } catch (err) {
+    // fallback
+  }
   return initialLowStockList
 }

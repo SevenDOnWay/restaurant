@@ -20,9 +20,16 @@ export default function InventoryManagement() {
   const [sortOrder, setSortOrder] = useState<SortOrder>('ASC')
   const [customQuantities, setCustomQuantities] = useState<Record<string, number>>({})
   const [toastNotice, setToastNotice] = useState<string | null>(null)
+  const [loading, setLoading] = useState<boolean>(false)
 
-  function loadData() {
-    setItems(getLowStockItems())
+  async function loadData() {
+    setLoading(true)
+    try {
+      const data = await getLowStockItems()
+      setItems(data)
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -34,17 +41,26 @@ export default function InventoryManagement() {
     setTimeout(() => setToastNotice(null), 3000)
   }
 
-  function handleRestock(itemId: string, amount: number, itemName: string) {
+  async function handleRestock(itemId: string, amount: number, itemName: string) {
     if (amount <= 0 || isNaN(amount)) return
-    const updated = restockItem(itemId, amount)
-    setItems(updated)
-    showToast(`Restocked ${itemName} (+${amount})`)
+    try {
+      const updated = await restockItem(itemId, amount)
+      setItems(updated)
+      showToast(`Restocked ${itemName} (+${amount})`)
+    } catch (err) {
+      console.error(err)
+      showToast(`Failed to restock ${itemName}`)
+    }
   }
 
-  function handleReset() {
-    const reset = resetLowStock()
-    setItems(reset)
-    showToast('Inventory reset to initial ledger state')
+  async function handleReset() {
+    try {
+      const reset = await resetLowStock()
+      setItems(reset)
+      showToast('Inventory re-synced with live ledger state')
+    } catch (err) {
+      console.error(err)
+    }
   }
 
   function toggleSort(field: SortField) {
@@ -165,8 +181,13 @@ export default function InventoryManagement() {
           <Link to="/admin" className="secondary-button">
             Back to Dashboard
           </Link>
-          <button type="button" className="btn-ghost-sm" onClick={handleReset}>
-            Reset Ledger
+          <button 
+            type="button" 
+            className="btn-ghost-sm" 
+            onClick={handleReset}
+            disabled={loading}
+          >
+            {loading ? 'Syncing...' : 'Sync Live Ledger'}
           </button>
         </div>
       </div>
