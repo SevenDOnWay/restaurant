@@ -20,8 +20,6 @@ import java.util.Set;
 @Service
 public class BookingService {
 
-    // Prices are kept on the server. The client must not decide the order total.
-    // These products and prices match the current Frontend Menu.tsx.
     private static final Set<LocalTime> BOOKING_TIMES = Set.of(
             LocalTime.of(11, 0), LocalTime.of(11, 30),
             LocalTime.of(12, 0), LocalTime.of(12, 30),
