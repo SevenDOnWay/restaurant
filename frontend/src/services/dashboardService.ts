@@ -1,3 +1,4 @@
+import { api } from '../api'
 import {
   initialDailyRevenue,
   initialBestSellers,
@@ -11,12 +12,40 @@ import {
 
 const LOW_STOCK_KEY = 'hb_mock_low_stock'
 
-export function getRevenueData(days = 7): DailyRevenueRecord[] {
+export async function getRevenueData(days = 7): Promise<DailyRevenueRecord[]> {
+  try {
+    const data = await api<DailyRevenueRecord[]>(`/dashboard/revenue?days=${days}`)
+    if (Array.isArray(data) && data.length > 0) {
+      return data
+    }
+  } catch (err) {
+    console.warn('Backend API unavailable, using fallback revenue data:', err)
+  }
   return initialDailyRevenue.slice(-days)
 }
 
-export function getBestSellers(): BestSellerItem[] {
+export async function getBestSellers(limit = 5): Promise<BestSellerItem[]> {
+  try {
+    const data = await api<BestSellerItem[]>(`/dashboard/bestsellers?limit=${limit}`)
+    if (Array.isArray(data) && data.length > 0) {
+      return data
+    }
+  } catch (err) {
+    console.warn('Backend API unavailable, using fallback bestsellers data:', err)
+  }
   return [...initialBestSellers].sort((a, b) => b.unitsSold - a.unitsSold)
+}
+
+export async function getMenuItemRatings(): Promise<MenuItemRating[]> {
+  try {
+    const data = await api<MenuItemRating[]>(`/dashboard/ratings`)
+    if (Array.isArray(data) && data.length > 0) {
+      return data
+    }
+  } catch (err) {
+    console.warn('Backend API unavailable, using fallback ratings data:', err)
+  }
+  return [...initialMenuItemRatings].sort((a, b) => b.avgRating - a.avgRating)
 }
 
 export function getLowStockItems(): LowStockItem[] {
@@ -49,8 +78,4 @@ export function restockItem(itemId: string, amount: number): LowStockItem[] {
 export function resetLowStock(): LowStockItem[] {
   localStorage.removeItem(LOW_STOCK_KEY)
   return initialLowStockList
-}
-
-export function getMenuItemRatings(): MenuItemRating[] {
-  return [...initialMenuItemRatings].sort((a, b) => b.avgRating - a.avgRating)
 }

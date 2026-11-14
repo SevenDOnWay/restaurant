@@ -20,12 +20,25 @@ export default function AdminDashboard() {
   const [bestSellers, setBestSellers] = useState<BestSellerItem[]>([])
   const [ratings, setRatings] = useState<MenuItemRating[]>([])
   const [lastRefreshed, setLastRefreshed] = useState<string>('')
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
 
-  function refreshAll() {
-    setRevenue(getRevenueData(7))
-    setBestSellers(getBestSellers())
-    setRatings(getMenuItemRatings())
-    setLastRefreshed(new Date().toLocaleTimeString())
+  async function refreshAll() {
+    setIsRefreshing(true)
+    try {
+      const [revData, bestData, ratingData] = await Promise.all([
+        getRevenueData(7),
+        getBestSellers(5),
+        getMenuItemRatings(),
+      ])
+      setRevenue(revData)
+      setBestSellers(bestData)
+      setRatings(ratingData)
+      setLastRefreshed(new Date().toLocaleTimeString())
+    } catch (err) {
+      console.error('Failed to load dashboard data:', err)
+    } finally {
+      setIsRefreshing(false)
+    }
   }
 
   useEffect(() => {
@@ -52,8 +65,13 @@ export default function AdminDashboard() {
           <Link to="/inventory" className="secondary-button">
             Stock Inventory
           </Link>
-          <button type="button" className="refresh-btn" onClick={refreshAll}>
-            Refresh Data
+          <button 
+            type="button" 
+            className="refresh-btn" 
+            onClick={refreshAll}
+            disabled={isRefreshing}
+          >
+            {isRefreshing ? 'Refreshing...' : 'Refresh Data'}
           </button>
         </div>
       </div>

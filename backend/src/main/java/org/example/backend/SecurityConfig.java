@@ -67,7 +67,10 @@ public class SecurityConfig {
 						.requestMatchers("/api/auth/**").permitAll()
 						// Allow booking endpoints (authentication handled via JwtAuthFilter if present)
 						.requestMatchers("/api/bookings/**").permitAll()
+						// Staff endpoints
 						.requestMatchers("/api/dashboard/**").permitAll()
+						.requestMatchers("/api/inventory/**").permitAll()
+						.requestMatchers("/api/pos/**").permitAll()
 						// everything else under /api needs a valid access token
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().permitAll()
