@@ -12,6 +12,7 @@ import org.example.backend.user.User;
 import org.example.backend.user.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,16 +37,18 @@ public class AuthService {
 	private final RefreshTokenRepository refreshTokens;
 	private final PasswordEncoder encoder;
 	private final JwtService jwt;
+	private final JdbcTemplate jdbcTemplate;
 	private final long refreshDays;
 
 	public AuthService(UserRepository users, RoleRepository roles, RefreshTokenRepository refreshTokens,
-					   PasswordEncoder encoder, JwtService jwt,
+					   PasswordEncoder encoder, JwtService jwt, JdbcTemplate jdbcTemplate,
 					   @Value("${app.jwt.refresh-days:7}") long refreshDays) {
 		this.users = users;
 		this.roles = roles;
 		this.refreshTokens = refreshTokens;
 		this.encoder = encoder;
 		this.jwt = jwt;
+		this.jdbcTemplate = jdbcTemplate;
 		this.refreshDays = refreshDays;
 	}
 
@@ -55,11 +58,11 @@ public class AuthService {
 		if (users.existsByEmail(email)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
 		}
+
 		User user = new User();
 		user.setName(req.name().trim());
 		user.setEmail(email);
-		String baseUsername = email.contains("@") ? email.substring(0, email.indexOf('@')) : email;
-		user.setUsername(baseUsername);
+		user.setUsername(generateUniqueUsername(email));
 		user.setPasswordHash(encoder.encode(req.password()));
 		user.setIsActive(true);
 		user.setUpdatedAt(Instant.now());
@@ -68,7 +71,37 @@ public class AuthService {
 				.orElseGet(() -> roles.findById(5L).orElse(null));
 		user.setRoleEntity(customerRole);
 
-		users.save(user);
+		User saved = users.save(user);
+
+		// Initialize customer profile record in customer_profiles table
+		try {
+			jdbcTemplate.update("""
+				INSERT INTO customer_profiles (user_id, loyalty_points, marketing_opt_in, created_at, updated_at, created_by, updated_by)
+				VALUES (?, 0, false, NOW(), NOW(), ?, ?)
+				ON CONFLICT (user_id) DO NOTHING
+			""", saved.getId(), saved.getId(), saved.getId());
+		} catch (Exception ignored) {
+			// In case customer_profiles table does not exist or triggers handle it
+		}
+	}
+
+	private String generateUniqueUsername(String email) {
+		String prefix = email.contains("@") ? email.substring(0, email.indexOf('@')).toLowerCase() : email.toLowerCase();
+		String sanitized = prefix.replaceAll("[^a-z0-9_.]", "");
+		if (sanitized.length() < 3) {
+			sanitized = (sanitized + "usr").substring(0, Math.min(30, (sanitized + "usr").length()));
+		}
+		if (sanitized.length() > 24) {
+			sanitized = sanitized.substring(0, 24);
+		}
+
+		String candidate = sanitized;
+		int counter = 1;
+		while (users.existsByUsername(candidate)) {
+			String suffix = String.valueOf(counter++);
+			candidate = sanitized.substring(0, Math.min(sanitized.length(), 30 - suffix.length())) + suffix;
+		}
+		return candidate;
 	}
 
 	@Transactional
