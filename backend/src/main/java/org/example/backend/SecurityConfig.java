@@ -63,12 +63,17 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						// React static files
 						.requestMatchers("/", "/index.html", "/assets/**", "/*.svg", "/favicon.ico").permitAll()
-						// register, login, refresh, logout
+						// Public Auth endpoints
 						.requestMatchers("/api/auth/**").permitAll()
-						// Allow booking endpoints (authentication handled via JwtAuthFilter if present)
+						// Allow public booking endpoints
 						.requestMatchers("/api/bookings/**").permitAll()
-						.requestMatchers("/api/dashboard/**").permitAll()
-						// everything else under /api needs a valid access token
+
+						// Role-Based Access Control for Staff Modules
+						.requestMatchers("/api/dashboard/**", "/api/inventory/**").hasAnyRole("ADMIN", "MANAGER")
+						.requestMatchers("/api/pos/**").hasAnyRole("CASHIER", "MANAGER", "ADMIN")
+						.requestMatchers("/api/kitchen/**").hasAnyRole("COOK", "MANAGER", "ADMIN")
+
+						// Everything else under /api requires valid authentication
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().permitAll()
 				)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { api } from '../api'
-import { useAuth } from '../auth-context'
+import { useAuth, type UserRole } from '../auth-context'
 
 type Props = {
   open: boolean
@@ -67,11 +67,11 @@ function AuthForm({ reason, onClose, onSuccess }: FormProps) {
     setLoading(true)
     try {
       if (isLogin) {
-        const data = await api<{ token: string; refreshToken?: string; name: string; email: string }>('/auth/login', {
+        const data = await api<{ token: string; refreshToken?: string; name: string; email: string; role?: UserRole }>('/auth/login', {
           method: 'POST',
           body: JSON.stringify({ email: form.email.trim(), password: form.password }),
         })
-        login(data.token, { name: data.name, email: data.email }, data.refreshToken)
+        login(data.token, { name: data.name, email: data.email, role: data.role }, data.refreshToken)
         onSuccess()
       } else {
         await api('/auth/register', {
