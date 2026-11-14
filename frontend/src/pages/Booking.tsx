@@ -1,16 +1,33 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useEffect, type FormEvent } from 'react'
 import { api } from '../api'
 import { useAuth } from '../auth-context'
 
 type Props = { openAuth: (reason: string, after?: () => void) => void }
 
 type BookingForm = {
+  customerName: string
   date: string
   time: string
   guests: number
   area: string
   phone: string
   note: string
+}
+
+type BookingResult = {
+  id: number
+  reservationCode: string
+  type: string
+  customerName: string
+  date: string
+  time: string
+  guests: number
+  area: string
+  tableNumber: string | null
+  phone: string
+  note: string | null
+  status: string
+  createdAt: string
 }
 
 const LUNCH = ['11:00', '11:30', '12:00', '12:30', '13:00', '13:30']
@@ -41,11 +58,25 @@ export default function Booking({ openAuth }: Props) {
   const today = days[0].iso
 
   const [form, setForm] = useState<BookingForm>({
-    date: today, time: '', guests: 2, area: 'Anywhere', phone: '', note: '',
+    customerName: user?.name || '',
+    date: today,
+    time: '',
+    guests: 2,
+    area: 'Anywhere',
+    phone: '',
+    note: '',
   })
+  const [result, setResult] = useState<BookingResult | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
+
+  // Pre-fill user name once logged in
+  useEffect(() => {
+    if (user?.name && !form.customerName) {
+      setForm(f => ({ ...f, customerName: user.name }))
+    }
+  }, [user?.name, form.customerName])
 
   // A slot is unavailable if it starts within 30 minutes (or already passed) today.
   const isPast = (date: string, time: string) => date === today && minutes(time) < nowMin + 30
@@ -60,13 +91,51 @@ export default function Booking({ openAuth }: Props) {
     update({ date, time: form.time && isPast(date, form.time) ? '' : form.time })
   }
 
+  function resetForm() {
+    setDone(false)
+    setResult(null)
+    setMsg(null)
+    setForm({
+      customerName: user?.name || '',
+      date: today,
+      time: '',
+      guests: 2,
+      area: 'Anywhere',
+      phone: '',
+      note: '',
+    })
+  }
+
   async function submit(data: BookingForm) {
     setLoading(true)
     setMsg(null)
+
+    const cleanedPhone = data.phone.trim().replaceAll(/[\s\-()]/g, '')
+    if (!cleanedPhone || !/^\+?[0-9]{9,14}$/.test(cleanedPhone)) {
+      setMsg({ ok: false, text: 'Please enter a valid phone number (9-14 digits, e.g. 0912345678).' })
+      setLoading(false)
+      return
+    }
+
     try {
-      await api('/bookings', { method: 'POST', body: JSON.stringify(data) })
+      const res = await api<BookingResult>('/bookings', {
+        method: 'POST',
+        body: JSON.stringify({
+          customerName: data.customerName.trim() || user?.name || 'Guest',
+          date: data.date,
+          time: data.time,
+          guests: data.guests,
+          area: data.area,
+          phone: cleanedPhone,
+          note: data.note.trim() || undefined,
+        }),
+      })
+      setResult(res)
       setDone(true)
-      setMsg({ ok: true, text: 'Table booked. See you soon!' })
+      setMsg({
+        ok: true,
+        text: `Table booked successfully! Confirmation code: ${res.reservationCode}`,
+      })
     } catch (err) {
       setMsg({ ok: false, text: (err as Error).message })
     } finally {
@@ -87,7 +156,9 @@ export default function Booking({ openAuth }: Props) {
 
   const prettyDate = form.date
     ? new Date(`${form.date}T00:00`).toLocaleDateString('en-GB', {
-        weekday: 'long', day: 'numeric', month: 'long',
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
       })
     : 'Choose a date'
 
@@ -99,8 +170,15 @@ export default function Booking({ openAuth }: Props) {
           const past = isPast(form.date, t)
           return (
             <label className={`chip${past ? ' disabled' : ''}`} key={t}>
-              <input type="radio" name="time" value={t} required disabled={past}
-                checked={form.time === t} onChange={() => update({ time: t })} />
+              <input
+                type="radio"
+                name="time"
+                value={t}
+                required
+                disabled={past}
+                checked={form.time === t}
+                onChange={() => update({ time: t })}
+              />
               <span>{t}</span>
             </label>
           )
@@ -123,16 +201,29 @@ export default function Booking({ openAuth }: Props) {
             <div className="chips">
               {days.map(d => (
                 <label className="chip chip-date" key={d.iso}>
-                  <input type="radio" name="date" value={d.iso}
-                    checked={form.date === d.iso} onChange={() => setDate(d.iso)} />
-                  <span><small>{d.label}</small><b>{d.num}</b></span>
+                  <input
+                    type="radio"
+                    name="date"
+                    value={d.iso}
+                    checked={form.date === d.iso}
+                    onChange={() => setDate(d.iso)}
+                  />
+                  <span>
+                    <small>{d.label}</small>
+                    <b>{d.num}</b>
+                  </span>
                 </label>
               ))}
             </div>
             <label className="inline-field">
               <span>Another date</span>
-              <input type="date" min={today} required value={form.date}
-                onChange={e => e.target.value && setDate(e.target.value)} />
+              <input
+                type="date"
+                min={today}
+                required
+                value={form.date}
+                onChange={e => e.target.value && setDate(e.target.value)}
+              />
             </label>
           </fieldset>
 
@@ -146,11 +237,23 @@ export default function Booking({ openAuth }: Props) {
           <fieldset className="field">
             <legend>Guests</legend>
             <div className="stepper">
-              <button type="button" aria-label="Fewer guests" disabled={form.guests <= 1}
-                onClick={() => update({ guests: form.guests - 1 })}>−</button>
+              <button
+                type="button"
+                aria-label="Fewer guests"
+                disabled={form.guests <= 1}
+                onClick={() => update({ guests: form.guests - 1 })}
+              >
+                −
+              </button>
               <output aria-live="polite">{form.guests}</output>
-              <button type="button" aria-label="More guests" disabled={form.guests >= 20}
-                onClick={() => update({ guests: form.guests + 1 })}>+</button>
+              <button
+                type="button"
+                aria-label="More guests"
+                disabled={form.guests >= 20}
+                onClick={() => update({ guests: form.guests + 1 })}
+              >
+                +
+              </button>
             </div>
             {form.guests > 10 && <p className="hint">For groups over 10 we may call to confirm.</p>}
           </fieldset>
@@ -158,10 +261,25 @@ export default function Booking({ openAuth }: Props) {
           <fieldset className="field">
             <legend>Seating</legend>
             <div className="chips">
+              <label className="chip">
+                <input
+                  type="radio"
+                  name="area"
+                  value="Anywhere"
+                  checked={form.area === 'Anywhere'}
+                  onChange={() => update({ area: 'Anywhere' })}
+                />
+                <span>Anywhere</span>
+              </label>
               {AREAS.map(a => (
                 <label className="chip" key={a}>
-                  <input type="radio" name="area" value={a} checked={form.area === a}
-                    onChange={() => update({ area: a })} />
+                  <input
+                    type="radio"
+                    name="area"
+                    value={a}
+                    checked={form.area === a}
+                    onChange={() => update({ area: a })}
+                  />
                   <span>{a}</span>
                 </label>
               ))}
@@ -170,37 +288,93 @@ export default function Booking({ openAuth }: Props) {
 
           <div className="form-row">
             <div className="field">
-              <label htmlFor="phone">Phone (optional)</label>
-              <input id="phone" type="tel" autoComplete="tel" placeholder="So we can reach you"
-                value={form.phone} onChange={e => update({ phone: e.target.value })} />
+              <label htmlFor="customerName">Contact name</label>
+              <input
+                id="customerName"
+                type="text"
+                required
+                placeholder="Full name"
+                value={form.customerName}
+                onChange={e => update({ customerName: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="phone">Phone number</label>
+              <input
+                id="phone"
+                type="tel"
+                required
+                autoComplete="tel"
+                placeholder="0912345678"
+                value={form.phone}
+                onChange={e => update({ phone: e.target.value })}
+              />
             </div>
           </div>
 
           <div className="field">
             <label htmlFor="note">Note for the kitchen</label>
-            <textarea id="note" placeholder="Allergies, high chair, birthday…"
-              value={form.note} onChange={e => update({ note: e.target.value })} />
+            <textarea
+              id="note"
+              placeholder="Allergies, high chair, birthday…"
+              value={form.note}
+              onChange={e => update({ note: e.target.value })}
+            />
           </div>
 
           {msg && <p className={`notice ${msg.ok ? 'ok' : 'error'}`} role="alert">{msg.text}</p>}
-          <button className="btn" disabled={loading}>
-            {loading ? 'Booking…' : user ? 'Book table' : 'Continue'}
-          </button>
+
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+            <button className="btn" disabled={loading}>
+              {loading ? 'Booking…' : user ? 'Book table' : 'Continue'}
+            </button>
+            {done && (
+              <button type="button" className="btn secondary" onClick={resetForm}>
+                Book another
+              </button>
+            )}
+          </div>
         </form>
 
         <aside className={`slip${done ? ' confirmed' : ''}`} aria-label="Reservation summary">
-          <p className="slip-title">{done ? 'Confirmed' : 'Your reservation'}</p>
+          <p className="slip-title">{done ? 'Reservation Confirmed' : 'Your reservation'}</p>
           <p className="slip-guests">
-            {form.guests}<small>{form.guests === 1 ? 'guest' : 'guests'}</small>
+            {form.guests}
+            <small>{form.guests === 1 ? 'guest' : 'guests'}</small>
           </p>
           <hr className="slip-rule" />
           <dl>
-            <div><dt>Date</dt><dd>{prettyDate}</dd></div>
-            <div><dt>Time</dt><dd>{form.time || 'Choose a time'}</dd></div>
-            <div><dt>Seating</dt><dd>{form.area}</dd></div>
+            {result && (
+              <div>
+                <dt>Booking Code</dt>
+                <dd style={{ letterSpacing: '0.04em' }}>{result.reservationCode}</dd>
+              </div>
+            )}
+            {result?.tableNumber && (
+              <div>
+                <dt>Assigned Table</dt>
+                <dd>Table #{result.tableNumber}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Date</dt>
+              <dd>{prettyDate}</dd>
+            </div>
+            <div>
+              <dt>Time</dt>
+              <dd>{form.time || 'Choose a time'}</dd>
+            </div>
+            <div>
+              <dt>Seating</dt>
+              <dd>{result ? result.area : form.area}</dd>
+            </div>
           </dl>
           <p className="slip-name">
-            {user ? `Under the name ${user.name}` : 'You will log in to confirm.'}
+            {done && result
+              ? `Under the name ${result.customerName}`
+              : user
+                ? `Under the name ${user.name}`
+                : 'You will log in to confirm.'}
           </p>
         </aside>
       </div>
