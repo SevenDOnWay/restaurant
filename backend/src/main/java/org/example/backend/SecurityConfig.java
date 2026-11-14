@@ -65,6 +65,9 @@ public class SecurityConfig {
 						.requestMatchers("/", "/index.html", "/assets/**", "/*.svg", "/favicon.ico").permitAll()
 						// register, login, refresh, logout
 						.requestMatchers("/api/auth/**").permitAll()
+						// Allow booking endpoints (authentication handled via JwtAuthFilter if present)
+						.requestMatchers("/api/bookings/**").permitAll()
+						.requestMatchers("/api/dashboard/**").permitAll()
 						// everything else under /api needs a valid access token
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().permitAll()
