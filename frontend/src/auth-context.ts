@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 export type User = { name: string; email: string }
 export type AuthValue = {
   user: User | null
-  login: (token: string, user: User) => void
+  login: (token: string, user: User, refreshToken?: string) => void
   logout: () => void
 }
 
