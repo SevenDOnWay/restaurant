@@ -3,5 +3,8 @@ package org.example.backend.booking.entity;
 public enum BookingStatus {
     PENDING,
     CONFIRMED,
-    CANCELLED
+    SEATED,
+    COMPLETED,
+    CANCELLED,
+    NO_SHOW
 }
