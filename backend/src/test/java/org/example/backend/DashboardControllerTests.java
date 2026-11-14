@@ -14,6 +14,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 class DashboardControllerTests {
 
+    static {
+        BackendApplication.loadDotenv();
+    }
+
     @Autowired
     private WebApplicationContext context;
 

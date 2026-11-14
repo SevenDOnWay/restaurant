@@ -1,4 +1,4 @@
-package org.example.backend.dto;
+package org.example.backend.dashboard.dto;
 
 import java.util.List;
 

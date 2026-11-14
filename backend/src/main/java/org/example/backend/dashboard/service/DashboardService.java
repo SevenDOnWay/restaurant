@@ -1,8 +1,8 @@
-package org.example.backend.service;
+package org.example.backend.dashboard.service;
 
-import org.example.backend.dto.BestSellerDto;
-import org.example.backend.dto.DailyRevenueDto;
-import org.example.backend.dto.MenuItemRatingDto;
+import org.example.backend.dashboard.dto.BestSellerDto;
+import org.example.backend.dashboard.dto.DailyRevenueDto;
+import org.example.backend.dashboard.dto.MenuItemRatingDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 

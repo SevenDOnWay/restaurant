@@ -1,9 +1,9 @@
-package org.example.backend.controller;
+package org.example.backend.dashboard.controller;
 
-import org.example.backend.dto.BestSellerDto;
-import org.example.backend.dto.DailyRevenueDto;
-import org.example.backend.dto.MenuItemRatingDto;
-import org.example.backend.service.DashboardService;
+import org.example.backend.dashboard.dto.BestSellerDto;
+import org.example.backend.dashboard.dto.DailyRevenueDto;
+import org.example.backend.dashboard.dto.MenuItemRatingDto;
+import org.example.backend.dashboard.service.DashboardService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
