@@ -24,13 +24,14 @@ public record CreateTableReservationRequest(
 
         @NotNull(message = "Number of guests is required")
         @Min(value = 1, message = "At least 1 guest is required")
-        @Max(value = 20, message = "A reservation can have at most 20 guests")
+        @Max(value = 50, message = "A reservation can have at most 50 guests")
         Integer guests,
 
         @NotBlank(message = "Seating area is required")
         @Size(max = 40, message = "Seating area is too long")
         String area,
 
+        @NotBlank(message = "Phone number is required")
         @Pattern(regexp = "^$|^[0-9+().\\-\\s]{8,25}$", message = "Phone number is invalid")
         String phone,
 
