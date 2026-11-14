@@ -57,22 +57,26 @@ function AuthForm({ reason, onClose, onSuccess }: FormProps) {
     setError('')
     setInfo('')
     if (!isLogin) {
-      if (form.password.length < 6) return setError('Password must be at least 6 characters.')
+      if (form.name.trim().length < 2) return setError('Name must be 2-50 characters.')
+      if (form.password.length < 8) return setError('Password must be at least 8 characters.')
+      if (!/^(?=.*[A-Za-z])(?=.*\d).+$/.test(form.password)) {
+        return setError('Password needs at least one letter and one number.')
+      }
       if (form.password !== form.confirm) return setError('Passwords do not match.')
     }
     setLoading(true)
     try {
       if (isLogin) {
-        const data = await api<{ token: string; name: string; email: string }>('/auth/login', {
+        const data = await api<{ token: string; refreshToken?: string; name: string; email: string }>('/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ email: form.email, password: form.password }),
+          body: JSON.stringify({ email: form.email.trim(), password: form.password }),
         })
-        login(data.token, { name: data.name, email: data.email })
+        login(data.token, { name: data.name, email: data.email }, data.refreshToken)
         onSuccess()
       } else {
         await api('/auth/register', {
           method: 'POST',
-          body: JSON.stringify({ name: form.name, email: form.email, password: form.password }),
+          body: JSON.stringify({ name: form.name.trim(), email: form.email.trim(), password: form.password }),
         })
         setMode('login')
         setForm({ ...form, password: '', confirm: '' })
