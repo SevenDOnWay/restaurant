@@ -2,10 +2,12 @@ import { useRef, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth-context'
 import AuthModal from './components/AuthModal'
-import Home from './components/Home'
-import Menu from './components/Menu'
 import Navbar from './components/Navbar'
+import RoleGuard from './components/RoleGuard'
 import Booking from './pages/Booking'
+import Home from './pages/Home'
+import Menu from './pages/Menu'
+import AdminDashboard from './pages/AdminDashboard'
 
 export default function App() {
   const { user, logout } = useAuth()
@@ -39,6 +41,14 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/menu" element={<Menu />} />
           <Route path="/booking" element={<Booking openAuth={openAuth} />} />
+          <Route
+            path="/admin"
+            element={
+              <RoleGuard role="ADMIN">
+                <AdminDashboard />
+              </RoleGuard>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
