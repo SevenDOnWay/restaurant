@@ -1,116 +1,72 @@
-import {
-  initialTables,
-  initialReservations,
-  initialUnpaidOrders,
-  type RestaurantTable,
-  type ReservationItem,
-  type UnpaidOrder,
-  type TableStatus,
-  type PaymentMethod,
+import { api } from '../api'
+import type {
+  RestaurantTable,
+  ReservationItem,
+  UnpaidOrder,
+  TableStatus,
+  PaymentMethod,
 } from './mockData'
 
-const TABLES_KEY = 'hb_mock_tables'
-const RESERVATIONS_KEY = 'hb_mock_reservations'
-const UNPAID_KEY = 'hb_mock_unpaid_orders'
-
-export function getTables(): RestaurantTable[] {
-  const cached = localStorage.getItem(TABLES_KEY)
-  if (cached) {
-    try {
-      return JSON.parse(cached)
-    } catch {
-      // fallback
-    }
-  }
-  return initialTables
+export async function getTables(): Promise<RestaurantTable[]> {
+  return await api<RestaurantTable[]>('/pos/tables')
 }
 
-export function updateTableStatus(tableId: string, status: TableStatus): RestaurantTable[] {
-  const tables = getTables().map(t => (t.id === tableId ? { ...t, status } : t))
-  localStorage.setItem(TABLES_KEY, JSON.stringify(tables))
-  return tables
+export async function updateTableStatus(
+  tableId: string,
+  status: TableStatus,
+): Promise<RestaurantTable[]> {
+  return await api<RestaurantTable[]>(`/pos/tables/${tableId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
 }
 
-export function getReservations(): ReservationItem[] {
-  const cached = localStorage.getItem(RESERVATIONS_KEY)
-  if (cached) {
-    try {
-      return JSON.parse(cached)
-    } catch {
-      // fallback
-    }
-  }
-  return initialReservations
+export async function getReservations(): Promise<ReservationItem[]> {
+  return await api<ReservationItem[]>('/pos/reservations')
 }
 
-export function seatReservation(reservationId: string, tableNumber: string): {
+export async function seatReservation(
+  reservationId: string,
+  tableNumber: string,
+): Promise<{
   reservations: ReservationItem[]
   tables: RestaurantTable[]
-} {
-  const reservations = getReservations().map(r =>
-    r.id === reservationId ? { ...r, status: 'SEATED' as const, tableNumber } : r,
-  )
-  localStorage.setItem(RESERVATIONS_KEY, JSON.stringify(reservations))
-
-  const tables = getTables().map(t =>
-    t.tableNumber === tableNumber
-      ? {
-          ...t,
-          status: 'OCCUPIED' as const,
-          seatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        }
-      : t,
-  )
-  localStorage.setItem(TABLES_KEY, JSON.stringify(tables))
-
-  return { reservations, tables }
+}> {
+  return await api<{
+    reservations: ReservationItem[]
+    tables: RestaurantTable[]
+  }>(`/pos/reservations/${reservationId}/seat`, {
+    method: 'POST',
+    body: JSON.stringify({ tableNumber }),
+  })
 }
 
-export function getUnpaidOrders(): UnpaidOrder[] {
-  const cached = localStorage.getItem(UNPAID_KEY)
-  if (cached) {
-    try {
-      return JSON.parse(cached)
-    } catch {
-      // fallback
-    }
-  }
-  return initialUnpaidOrders
+export async function getUnpaidOrders(): Promise<UnpaidOrder[]> {
+  return await api<UnpaidOrder[]>('/pos/orders/unpaid')
 }
 
-export function payOrder(
+export async function payOrder(
   orderId: string,
-  _paymentMethod: PaymentMethod,
-): { unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] } {
-  const unpaid = getUnpaidOrders().filter(o => o.orderId !== orderId)
-  localStorage.setItem(UNPAID_KEY, JSON.stringify(unpaid))
-
-  // Find table and set it back to AVAILABLE
-  const targetOrder = getUnpaidOrders().find(o => o.orderId === orderId)
-  let tables = getTables()
-  if (targetOrder) {
-    tables = tables.map(t =>
-      t.tableNumber === targetOrder.tableNumber
-        ? { ...t, status: 'AVAILABLE' as const, currentOrderTotal: undefined, unpaidOrderId: undefined }
-        : t,
-    )
-    localStorage.setItem(TABLES_KEY, JSON.stringify(tables))
-  }
-
-  return { unpaidOrders: unpaid, tables }
+  paymentMethod: PaymentMethod,
+): Promise<{ unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] }> {
+  return await api<{ unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] }>(
+    `/pos/orders/${orderId}/pay`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ paymentMethod }),
+    },
+  )
 }
 
-export function resetPosData(): {
+export async function resetPosData(): Promise<{
   tables: RestaurantTable[]
   reservations: ReservationItem[]
   unpaidOrders: UnpaidOrder[]
-} {
-  localStorage.removeItem(TABLES_KEY)
-  localStorage.removeItem(RESERVATIONS_KEY)
-  localStorage.removeItem(UNPAID_KEY)
-  return {
-    tables: initialTables,
-    reservations: initialReservations,
-    unpaidOrders: initialUnpaidOrders,
-  }
+}> {
+  const [tables, reservations, unpaidOrders] = await Promise.all([
+    getTables(),
+    getReservations(),
+    getUnpaidOrders(),
+  ])
+  return { tables, reservations, unpaidOrders }
 }
