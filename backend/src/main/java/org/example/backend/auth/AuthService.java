@@ -6,6 +6,8 @@ import org.example.backend.auth.dto.RegisterRequest;
 import org.example.backend.auth.jwt.JwtService;
 import org.example.backend.token.RefreshToken;
 import org.example.backend.token.RefreshTokenRepository;
+import org.example.backend.user.Role;
+import org.example.backend.user.RoleRepository;
 import org.example.backend.user.User;
 import org.example.backend.user.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,14 +32,17 @@ public class AuthService {
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private final UserRepository users;
+	private final RoleRepository roles;
 	private final RefreshTokenRepository refreshTokens;
 	private final PasswordEncoder encoder;
 	private final JwtService jwt;
 	private final long refreshDays;
 
-	public AuthService(UserRepository users, RefreshTokenRepository refreshTokens, PasswordEncoder encoder,
-					   JwtService jwt, @Value("${app.jwt.refresh-days:7}") long refreshDays) {
+	public AuthService(UserRepository users, RoleRepository roles, RefreshTokenRepository refreshTokens,
+					   PasswordEncoder encoder, JwtService jwt,
+					   @Value("${app.jwt.refresh-days:7}") long refreshDays) {
 		this.users = users;
+		this.roles = roles;
 		this.refreshTokens = refreshTokens;
 		this.encoder = encoder;
 		this.jwt = jwt;
@@ -53,7 +58,16 @@ public class AuthService {
 		User user = new User();
 		user.setName(req.name().trim());
 		user.setEmail(email);
+		String baseUsername = email.contains("@") ? email.substring(0, email.indexOf('@')) : email;
+		user.setUsername(baseUsername);
 		user.setPasswordHash(encoder.encode(req.password()));
+		user.setIsActive(true);
+		user.setUpdatedAt(Instant.now());
+
+		Role customerRole = roles.findByName("CUSTOMER")
+				.orElseGet(() -> roles.findById(5L).orElse(null));
+		user.setRoleEntity(customerRole);
+
 		users.save(user);
 	}
 
