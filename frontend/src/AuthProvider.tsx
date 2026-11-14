@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { AuthContext, type User, type UserRole } from './auth-context.ts'
+import { AuthContext, type User } from './auth-context.ts'
 import { api } from './api'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -14,13 +14,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
 
   const login = (token: string, u: User, refreshToken?: string) => {
-    const userWithRole: User = { ...u, role: u.role || 'ADMIN' }
     localStorage.setItem('token', token)
     if (refreshToken) {
       localStorage.setItem('refreshToken', refreshToken)
     }
-    localStorage.setItem('user', JSON.stringify(userWithRole))
-    setUser(userWithRole)
+    localStorage.setItem('user', JSON.stringify(u))
+    setUser(u)
   }
 
   const logout = () => {
@@ -48,16 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('auth:logout', onAuthLogout)
   }, [])
 
-  const setRole = (role: UserRole) => {
-    const updated: User = user
-      ? { ...user, role }
-      : { name: 'Demo Staff', email: 'staff@happybites.com', role }
-    localStorage.setItem('user', JSON.stringify(updated))
-    setUser(updated)
-  }
-
   return (
-    <AuthContext value={{ user, login, logout, setRole }}>
+    <AuthContext value={{ user, login, logout }}>
       {children}
     </AuthContext>
   )

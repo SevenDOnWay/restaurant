@@ -139,7 +139,7 @@ public class AuthService {
 		token.setExpiresAt(Instant.now().plus(refreshDays, ChronoUnit.DAYS));
 		refreshTokens.save(token);
 
-		return new AuthResponse(jwt.generateAccessToken(user), raw, user.getName(), user.getEmail());
+		return new AuthResponse(jwt.generateAccessToken(user), raw, user.getName(), user.getEmail(), user.getRole());
 	}
 
 	private static String sha256(String value) {

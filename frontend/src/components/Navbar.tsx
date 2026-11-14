@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { NavLink, Link, useNavigate } from 'react-router-dom'
+import { NavLink, Link } from 'react-router-dom'
 import { useAuth, type User, type UserRole } from '../auth-context'
 
 type Props = {
@@ -9,12 +9,12 @@ type Props = {
 }
 
 export default function Navbar({ onLogin }: Props) {
-  const { user, logout, setRole } = useAuth()
+  const { user, logout } = useAuth()
   const [staffMenuOpen, setStaffMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
-  const navigate = useNavigate()
 
-  const currentRole: UserRole = user?.role || 'ADMIN'
+  const currentRole: UserRole = user?.role || 'CUSTOMER'
+  const isStaff = user && ['ADMIN', 'MANAGER', 'CASHIER', 'COOK'].includes(currentRole)
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -26,14 +26,6 @@ export default function Navbar({ onLogin }: Props) {
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
-
-  const handleRoleSelect = (role: UserRole, targetPath?: string) => {
-    setRole(role)
-    setStaffMenuOpen(false)
-    if (targetPath) {
-      navigate(targetPath)
-    }
-  }
 
   return (
     <header className="site-header">
@@ -54,110 +46,106 @@ export default function Navbar({ onLogin }: Props) {
             Book a table
           </NavLink>
 
-          {/* Staff Hub Dropdown */}
-          <div className="staff-hub-dropdown" ref={menuRef}>
-            <button
-              type="button"
-              className={`staff-hub-btn ${staffMenuOpen ? 'active' : ''}`}
-              onClick={() => setStaffMenuOpen(prev => !prev)}
-              aria-expanded={staffMenuOpen}
-              aria-haspopup="true"
-            >
-              <span>Staff Hub</span>
-              <span className={`staff-role-pill role-${currentRole.toLowerCase()}`}>{currentRole}</span>
-              <span className="dropdown-arrow">{staffMenuOpen ? '^' : 'v'}</span>
-            </button>
+          {/* Staff Hub Dropdown - visible to Staff only */}
+          {isStaff && (
+            <div className="staff-hub-dropdown" ref={menuRef}>
+              <button
+                type="button"
+                className={`staff-hub-btn ${staffMenuOpen ? 'active' : ''}`}
+                onClick={() => setStaffMenuOpen(prev => !prev)}
+                aria-expanded={staffMenuOpen}
+                aria-haspopup="true"
+              >
+                <span>Staff Hub</span>
+                <span className={`staff-role-pill role-${currentRole.toLowerCase()}`}>{currentRole}</span>
+                <span className="dropdown-arrow">{staffMenuOpen ? '^' : 'v'}</span>
+              </button>
 
-            {staffMenuOpen && (
-              <div className="staff-dropdown-panel" role="menu">
-                <div className="dropdown-header">
-                  <span className="dropdown-label">Role Switcher (Demo Mode)</span>
-                  <div className="role-switch-buttons">
-                    {(['ADMIN', 'CASHIER', 'COOK', 'CUSTOMER'] as UserRole[]).map(r => (
-                      <button
-                        key={r}
-                        type="button"
-                        className={`role-tab-btn ${currentRole === r ? 'active' : ''}`}
-                        onClick={() => handleRoleSelect(r)}
+              {staffMenuOpen && (
+                <div className="staff-dropdown-panel" role="menu">
+                  <div className="dropdown-header">
+                    <span className="dropdown-label">Staff Portal</span>
+                    <span className="dropdown-user-role">
+                      {user.name} ({currentRole})
+                    </span>
+                  </div>
+
+                  <div className="dropdown-divider" />
+
+                  <div className="dropdown-links">
+                    {(currentRole === 'ADMIN' || currentRole === 'MANAGER') && (
+                      <>
+                        <NavLink
+                          to="/admin"
+                          className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
+                          onClick={() => setStaffMenuOpen(false)}
+                        >
+                          <div>
+                            <strong>Admin Dashboard</strong>
+                            <small>Revenue, best sellers, low stock, ratings</small>
+                          </div>
+                        </NavLink>
+
+                        <NavLink
+                          to="/inventory"
+                          className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
+                          onClick={() => setStaffMenuOpen(false)}
+                        >
+                          <div>
+                            <strong>Stock Inventory</strong>
+                            <small>Stock ledger, order by deficit, custom restock</small>
+                          </div>
+                        </NavLink>
+                      </>
+                    )}
+
+                    {(currentRole === 'CASHIER' || currentRole === 'MANAGER' || currentRole === 'ADMIN') && (
+                      <NavLink
+                        to="/pos"
+                        className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
+                        onClick={() => setStaffMenuOpen(false)}
                       >
-                        {r}
-                      </button>
-                    ))}
+                        <div>
+                          <strong>Cashier POS</strong>
+                          <small>Floor plan, reservations, unpaid orders</small>
+                        </div>
+                      </NavLink>
+                    )}
+
+                    {(currentRole === 'COOK' || currentRole === 'MANAGER' || currentRole === 'ADMIN') && (
+                      <NavLink
+                        to="/kitchen"
+                        className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
+                        onClick={() => setStaffMenuOpen(false)}
+                      >
+                        <div>
+                          <strong>Kitchen Display</strong>
+                          <small>Line queues, ticket progress, rush timers</small>
+                        </div>
+                      </NavLink>
+                    )}
                   </div>
                 </div>
-
-                <div className="dropdown-divider" />
-
-                <div className="dropdown-links">
-                  <NavLink
-                    to="/admin"
-                    className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
-                    onClick={() => {
-                      if (currentRole !== 'ADMIN') setRole('ADMIN')
-                      setStaffMenuOpen(false)
-                    }}
-                  >
-                    <div>
-                      <strong>Admin Dashboard</strong>
-                      <small>Revenue, best sellers, low stock, ratings</small>
-                    </div>
-                  </NavLink>
-
-                  <NavLink
-                    to="/inventory"
-                    className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
-                    onClick={() => {
-                      if (currentRole !== 'ADMIN') setRole('ADMIN')
-                      setStaffMenuOpen(false)
-                    }}
-                  >
-                    <div>
-                      <strong>Stock Inventory</strong>
-                      <small>Stock ledger, order by deficit, custom restock</small>
-                    </div>
-                  </NavLink>
-
-                  <NavLink
-                    to="/pos"
-                    className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
-                    onClick={() => {
-                      if (currentRole !== 'CASHIER' && currentRole !== 'ADMIN') setRole('CASHIER')
-                      setStaffMenuOpen(false)
-                    }}
-                  >
-                    <div>
-                      <strong>Cashier POS</strong>
-                      <small>Floor plan, reservations, unpaid orders</small>
-                    </div>
-                  </NavLink>
-
-                  <NavLink
-                    to="/kitchen"
-                    className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
-                    onClick={() => {
-                      if (currentRole !== 'COOK' && currentRole !== 'ADMIN') setRole('COOK')
-                      setStaffMenuOpen(false)
-                    }}
-                  >
-                    <div>
-                      <strong>Kitchen Display</strong>
-                      <small>Line queues, ticket progress, rush timers</small>
-                    </div>
-                  </NavLink>
-                </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="nav-actions">
           {user ? (
             <>
-              <span className="nav-user">Hi, {user.name}</span>
+              <span className="nav-user">
+                Hi, {user.name}
+                {user.role && user.role !== 'CUSTOMER' && (
+                  <span className={`staff-role-pill role-${user.role.toLowerCase()}`} style={{ marginLeft: '6px' }}>
+                    {user.role}
+                  </span>
+                )}
+              </span>
               <button className="login-button" onClick={logout}>Log out</button>
             </>
           ) : (
-            <button className="login-button" onClick={() => (onLogin ? onLogin() : setRole('ADMIN'))}>Log in</button>
+            <button className="login-button" onClick={onLogin}>Log in</button>
           )}
         </div>
       </nav>

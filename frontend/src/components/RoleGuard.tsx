@@ -8,27 +8,49 @@ type Props = {
 }
 
 export default function RoleGuard({ role, children }: Props) {
-  const { user, setRole } = useAuth()
-  const activeRole = user?.role || 'CUSTOMER'
+  const { user } = useAuth()
 
-  // If role matches or if demo user is admin (who can see all), grant access
-  if (activeRole === role || activeRole === 'ADMIN') {
+  if (!user) {
+    return (
+      <div className="page role-guard-page">
+        <div className="role-guard-card">
+          <h2>Authentication Required</h2>
+          <p>You must be logged in with an authorized staff account to access this section.</p>
+          <div className="role-guard-actions">
+            <Link to="/" className="primary-button">
+              Return to Home
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const activeRole: UserRole = user.role || 'CUSTOMER'
+
+  // ADMIN and MANAGER have full supervisor privileges across all staff screens
+  const isAuthorized =
+    activeRole === 'ADMIN' ||
+    activeRole === 'MANAGER' ||
+    activeRole === role
+
+  if (isAuthorized) {
     return <>{children}</>
   }
 
   return (
     <div className="page role-guard-page">
       <div className="role-guard-card">
-        <h2>Access Restricted</h2>
+        <h2>Access Restricted (403)</h2>
         <p>
           This screen requires <strong>{role}</strong> privileges.
-          Your current active role is <span className="role-badge">{activeRole}</span>.
+          Your current account role is <span className="role-badge">{activeRole}</span>.
+        </p>
+        <p className="hint" style={{ marginTop: '12px', color: 'rgba(31,27,22,0.7)' }}>
+          Please log in with an authorized staff account or contact an administrator.
         </p>
         <div className="role-guard-actions">
-          <button className="primary-button" onClick={() => setRole(role)}>
-            Switch to {role} Mode
-          </button>
-          <Link to="/" className="secondary-button">
+          <Link to="/" className="primary-button">
             Return to Home
           </Link>
         </div>

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-export type UserRole = 'CUSTOMER' | 'ADMIN' | 'CASHIER' | 'COOK'
+export type UserRole = 'CUSTOMER' | 'ADMIN' | 'MANAGER' | 'CASHIER' | 'COOK'
 
 export type User = {
   name: string
@@ -12,7 +12,6 @@ export type AuthValue = {
   user: User | null
   login: (token: string, user: User, refreshToken?: string) => void
   logout: () => void
-  setRole: (role: UserRole) => void
 }
 
 export const AuthContext = createContext<AuthValue | null>(null)
