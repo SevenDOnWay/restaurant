@@ -29,9 +29,13 @@ public class ApiExceptionHandler {
 		return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", message));
 	}
 
-	/** Two people registering the same email at the same moment. */
+	/** A database constraint was violated, e.g. a duplicate email or SKU. */
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ResponseEntity<Map<String, String>> conflict(DataIntegrityViolationException e) {
-		return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Email is already registered"));
+		String detail = String.valueOf(e.getMostSpecificCause().getMessage()).toLowerCase();
+		String message = detail.contains("email") ? "Email is already registered"
+				: detail.contains("duplicate key") ? "A record with the same value already exists"
+				: "The data breaks a database rule";
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", message));
 	}
 }
