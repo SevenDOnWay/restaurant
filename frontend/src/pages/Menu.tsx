@@ -1,22 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../styles/menu.css'
-
-const dishes = [
-  { name: 'Classic Burger', category: 'Burgers', price: '59,000₫', description: 'Beef patty, cheddar cheese, lettuce and our special sauce.', image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80', tag: 'Popular' },
-  { name: 'Double Cheese Burger', category: 'Burgers', price: '79,000₫', description: 'Double beef, double cheese and a soft toasted bun.', image: 'https://images.unsplash.com/photo-1553979459-d2229ba7433a?auto=format&fit=crop&w=800&q=80', tag: 'For big appetites' },
-  { name: 'Crispy Fried Chicken', category: 'Chicken', price: '49,000₫', description: 'Golden crispy chicken with a juicy and tender center.', image: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=800&q=80', tag: 'Fan favorite' },
-  { name: 'Chicken Rice Combo', category: 'Chicken', price: '69,000₫', description: 'Crispy chicken served with rice and a fresh side salad.', image: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80', tag: '' },
-  { name: 'Golden French Fries', category: 'Sides', price: '29,000₫', description: 'Hot and crispy fries with a little pinch of salt.', image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80', tag: '' },
-  { name: 'Fresh Garden Salad', category: 'Sides', price: '35,000₫', description: 'Fresh greens, tomatoes and our light house dressing.', image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80', tag: 'Fresh' },
-  { name: 'Strawberry Milkshake', category: 'Drinks', price: '35,000₫', description: 'A cool and creamy strawberry treat.', image: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=800&q=80', tag: '' },
-  { name: 'Iced Lemon Tea', category: 'Drinks', price: '25,000₫', description: 'Refreshing tea with lemon and a touch of sweetness.', image: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=800&q=80', tag: '' },
-]
-
-const categories = ['All', 'Burgers', 'Chicken', 'Sides', 'Drinks']
+import { getPublicMenu, type PublicDish } from '../services/menuService'
 
 export default function Menu() {
   const [activeCategory, setActiveCategory] = useState('All')
+  const [dishes, setDishes] = useState<PublicDish[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    getPublicMenu()
+      .then(setDishes)
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const categories = ['All', ...new Set(dishes.map(dish => dish.category))]
   const visibleDishes = activeCategory === 'All'
     ? dishes
     : dishes.filter(dish => dish.category === activeCategory)
@@ -38,11 +38,14 @@ export default function Menu() {
               onClick={() => setActiveCategory(category)}>{category}</button>
           ))}
         </div>
+        {loading && <p>Loading the menu…</p>}
+        {error && <p role="alert">Could not load the menu: {error}</p>}
+        {!loading && !error && dishes.length === 0 && <p>No dishes are available yet.</p>}
         <div className="menu-grid">
           {visibleDishes.map(dish => (
-            <article className="menu-card" key={dish.name}>
-              <div className="menu-card-image"><img src={dish.image} alt={dish.name} />{dish.tag && <span className="menu-tag">{dish.tag}</span>}</div>
-              <div className="menu-card-body"><div className="menu-card-title"><h3>{dish.name}</h3><strong>{dish.price}</strong></div><p>{dish.description}</p><span className="menu-category">{dish.category}</span></div>
+            <article className="menu-card" key={dish.id}>
+              <div className="menu-card-image">{dish.imageUrl && <img src={dish.imageUrl} alt={dish.name} />}{dish.vegetarian && <span className="menu-tag">Vegetarian</span>}</div>
+              <div className="menu-card-body"><div className="menu-card-title"><h3>{dish.name}</h3><strong>{dish.price.toLocaleString('vi-VN')}₫</strong></div><p>{dish.description}</p><span className="menu-category">{dish.category}</span></div>
             </article>
           ))}
         </div>
