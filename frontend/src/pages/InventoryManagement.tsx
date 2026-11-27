@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import { getErrorMessage } from '../api'
 import {
   getLowStockItems,
   restockItem,
@@ -30,8 +31,7 @@ export default function InventoryManagement() {
       const data = await getLowStockItems()
       setItems(data)
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to retrieve inventory items from server'
-      setError(msg)
+      setError(getErrorMessage(err, 'Failed to retrieve inventory items from server'))
       setItems([])
     } finally {
       setLoading(false)
@@ -54,8 +54,7 @@ export default function InventoryManagement() {
       setItems(updated)
       showToast(`Restocked ${itemName} (+${amount})`)
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Restock request failed'
-      showToast(`Error: ${msg}`)
+      showToast(`Error: ${getErrorMessage(err, 'Restock request failed')}`)
       console.error('Restock error:', err)
     }
   }
@@ -68,8 +67,7 @@ export default function InventoryManagement() {
       setItems(reset)
       showToast('Inventory re-synced with live ledger state')
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Sync request failed'
-      setError(msg)
+      setError(getErrorMessage(err, 'Sync request failed'))
     } finally {
       setLoading(false)
     }

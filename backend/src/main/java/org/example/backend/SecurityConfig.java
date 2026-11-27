@@ -1,11 +1,14 @@
 package org.example.backend;
 
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletResponse;
 import org.example.backend.auth.jwt.JwtAuthFilter;
 import org.example.backend.auth.jwt.JwtService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -15,12 +18,13 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
 import java.util.List;
 
 @Configuration
@@ -55,12 +59,31 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+	public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, ObjectMapper objectMapper) throws Exception {
 		http
 				.cors(Customizer.withDefaults())
 				.csrf(csrf -> csrf.disable())
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-				.exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+				.exceptionHandling(e -> e
+						.authenticationEntryPoint((req, res, ex) -> {
+							String path = req.getRequestURI();
+							if (AppErrorController.isApiRequest(req, path)) {
+								writeJsonError(res, objectMapper, HttpStatus.UNAUTHORIZED.value(), "Authentication required.", path);
+							} else {
+								res.sendRedirect("/?login=1");
+							}
+						})
+						.accessDeniedHandler((req, res, ex) -> {
+							String path = req.getRequestURI();
+							if (AppErrorController.isApiRequest(req, path)) {
+								writeJsonError(res, objectMapper, HttpStatus.FORBIDDEN.value(), "You do not have permission to access this resource.", path);
+							} else {
+								req.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, HttpStatus.FORBIDDEN.value());
+								req.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, path);
+								req.getRequestDispatcher("/error").forward(req, res);
+							}
+						})
+				)
 				.authorizeHttpRequests(auth -> auth
 						// React static files
 						.requestMatchers("/", "/index.html", "/assets/**", "/*.svg", "/favicon.ico").permitAll()
@@ -85,5 +108,12 @@ public class SecurityConfig {
 				.addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
 
 		return http.build();
+	}
+
+	private static void writeJsonError(HttpServletResponse res, ObjectMapper objectMapper, int status, String message, String path) throws IOException {
+		res.setStatus(status);
+		res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+		res.setCharacterEncoding("UTF-8");
+		objectMapper.writeValue(res.getWriter(), AppErrorController.buildErrorJson(status, message, path));
 	}
 }
