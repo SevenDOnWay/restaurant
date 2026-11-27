@@ -7,6 +7,7 @@ import RoleGuard from './components/RoleGuard'
 import Booking from './pages/Booking'
 import Home from './pages/Home'
 import Menu from './pages/Menu'
+import MenuManagement from './pages/MenuManagement'
 import AdminDashboard from './pages/AdminDashboard'
 import CashierPOS from './pages/CashierPOS'
 import KitchenKDS from './pages/KitchenKDS'
@@ -57,6 +58,14 @@ export default function App() {
             element={
               <RoleGuard role="ADMIN">
                 <InventoryManagement />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/menu-management"
+            element={
+              <RoleGuard role="ADMIN">
+                <MenuManagement />
               </RoleGuard>
             }
           />

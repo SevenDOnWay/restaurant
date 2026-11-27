@@ -14,12 +14,15 @@ import org.example.backend.booking.repository.DeliveryOrderRepository;
 import org.example.backend.booking.repository.ReservationRepository;
 import org.example.backend.booking.repository.ReservationTableRepository;
 import org.example.backend.booking.repository.RestaurantTableRepository;
+import org.example.backend.menu.MenuItem;
+import org.example.backend.menu.MenuItemRepository;
 import org.example.backend.user.User;
 import org.example.backend.user.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -28,8 +31,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -47,28 +48,21 @@ public class BookingService {
             LocalTime.of(20, 30)
     );
 
-    private static final Map<String, MenuProduct> MENU = Map.of(
-            "classic burger", new MenuProduct("Classic Burger", 59_000L),
-            "double cheese burger", new MenuProduct("Double Cheese Burger", 79_000L),
-            "crispy fried chicken", new MenuProduct("Crispy Fried Chicken", 49_000L),
-            "chicken rice combo", new MenuProduct("Chicken Rice Combo", 69_000L),
-            "golden french fries", new MenuProduct("Golden French Fries", 29_000L),
-            "fresh garden salad", new MenuProduct("Fresh Garden Salad", 35_000L),
-            "strawberry milkshake", new MenuProduct("Strawberry Milkshake", 35_000L),
-            "iced lemon tea", new MenuProduct("Iced Lemon Tea", 25_000L)
-    );
-
     private final ReservationRepository reservationRepository;
     private final RestaurantTableRepository restaurantTableRepository;
     private final ReservationTableRepository reservationTableRepository;
     private final UserRepository userRepository;
     private final DeliveryOrderRepository deliveryOrderRepository;
 
+    private final MenuItemRepository menuItemRepository;
+
     public BookingService(ReservationRepository reservationRepository,
                           RestaurantTableRepository restaurantTableRepository,
                           ReservationTableRepository reservationTableRepository,
                           UserRepository userRepository,
-                          DeliveryOrderRepository deliveryOrderRepository) {
+                          DeliveryOrderRepository deliveryOrderRepository,
+                          MenuItemRepository menuItemRepository) {
+        this.menuItemRepository = menuItemRepository;
         this.reservationRepository = reservationRepository;
         this.restaurantTableRepository = restaurantTableRepository;
         this.reservationTableRepository = reservationTableRepository;
@@ -203,20 +197,23 @@ public class BookingService {
 
         long total = 0L;
         for (var requestedItem : request.items()) {
-            String key = requestedItem.productName().trim().toLowerCase(Locale.ROOT);
-            MenuProduct product = MENU.get(key);
-            if (product == null) {
+            String key = requestedItem.productName().trim();
+            List<MenuItem> matches = menuItemRepository
+                    .findByNameIgnoreCaseAndActiveTrueAndAvailableTrueAndDeletedAtIsNullOrderByIdAsc(key);
+            if (matches.isEmpty()) {
                 throw new IllegalArgumentException(
                         "Product is not available on the menu: " + requestedItem.productName()
                 );
             }
 
-            long lineTotal = Math.multiplyExact(product.price(), requestedItem.quantity().longValue());
+            MenuItem product = matches.get(0);
+            long unitPrice = product.getPrice().setScale(0, RoundingMode.HALF_UP).longValueExact();
+            long lineTotal = Math.multiplyExact(unitPrice, requestedItem.quantity().longValue());
             total = Math.addExact(total, lineTotal);
 
             DeliveryOrderItem item = new DeliveryOrderItem();
-            item.setProductName(product.name());
-            item.setUnitPrice(product.price());
+            item.setProductName(product.getName());
+            item.setUnitPrice(unitPrice);
             item.setQuantity(requestedItem.quantity());
             item.setLineTotal(lineTotal);
             order.addItem(item);
@@ -233,6 +230,4 @@ public class BookingService {
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
-
-    private record MenuProduct(String name, Long price) { }
 }
