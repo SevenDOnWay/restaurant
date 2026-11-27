@@ -346,6 +346,7 @@
 }
 .field textarea { min-height: 88px; resize: vertical; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
+.field-error { color: #8c1f10; font-size: 0.85rem; margin: 4px 0 0; font-weight: 500; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 
 .notice { margin: 0; padding: 12px 14px; border-radius: var(--radius); font-weight: 500; }

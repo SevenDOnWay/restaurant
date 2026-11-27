@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { getErrorMessage, isConflictError } from '../api'
 import FloorPlanGrid from '../components/pos/FloorPlanGrid'
 import ReservationsSidebar from '../components/pos/ReservationsSidebar'
 import UnpaidQueue from '../components/pos/UnpaidQueue'
@@ -44,8 +45,7 @@ export default function CashierPOS() {
       setReservations(rData)
       setUnpaidOrders(uData)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to connect to POS backend'
-      setError(msg)
+      setError(getErrorMessage(err, 'Failed to connect to POS backend'))
     } finally {
       setLoading(false)
     }
@@ -70,8 +70,8 @@ export default function CashierPOS() {
       setTables(updated)
       showNotice(`Table status updated to ${status}`)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Update failed'
-      showNotice(`Error: ${msg}`)
+      showNotice(`Error: ${getErrorMessage(err, 'Update failed')}`)
+      if (isConflictError(err)) loadData()
     }
   }
 
@@ -82,8 +82,8 @@ export default function CashierPOS() {
       setTables(result.tables)
       showNotice(`Guest seated at Table ${tableNumber}`)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Seating failed'
-      showNotice(`Error: ${msg}`)
+      showNotice(`Error: ${getErrorMessage(err, 'Seating failed')}`)
+      if (isConflictError(err)) loadData()
     }
   }
 
@@ -95,8 +95,8 @@ export default function CashierPOS() {
       setActivePaymentOrder(null)
       showNotice(`Order #${orderId} marked PAID via ${method}`)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Payment failed'
-      showNotice(`Payment Error: ${msg}`)
+      showNotice(`Payment Error: ${getErrorMessage(err, 'Payment failed')}`)
+      if (isConflictError(err)) loadData()
     }
   }
 
@@ -110,8 +110,7 @@ export default function CashierPOS() {
       setSelectedTableId(null)
       showNotice('POS data synchronized with server')
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sync failed'
-      showNotice(`Error: ${msg}`)
+      showNotice(`Error: ${getErrorMessage(err, 'Sync failed')}`)
     } finally {
       setLoading(false)
     }

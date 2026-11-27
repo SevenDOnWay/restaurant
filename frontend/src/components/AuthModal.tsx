@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { api } from '../api'
+import { ApiError, api, getErrorMessage } from '../api'
 import { useAuth, type UserRole } from '../auth-context'
 
 type Props = {
@@ -39,22 +39,33 @@ function AuthForm({ reason, onClose, onSuccess }: FormProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [info, setInfo] = useState('')
   const [loading, setLoading] = useState(false)
   const isLogin = mode === 'login'
 
-  const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) =>
+  const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [k]: e.target.value })
+    if (fieldErrors[k]) {
+      setFieldErrors(prev => {
+        const next = { ...prev }
+        delete next[k]
+        return next
+      })
+    }
+  }
 
   function switchMode() {
     setMode(isLogin ? 'register' : 'login')
     setError('')
+    setFieldErrors({})
     setInfo('')
   }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError('')
+    setFieldErrors({})
     setInfo('')
     if (!isLogin) {
       if (form.name.trim().length < 2) return setError('Name must be 2-50 characters.')
@@ -83,7 +94,10 @@ function AuthForm({ reason, onClose, onSuccess }: FormProps) {
         setInfo('Account created. Log in to continue.')
       }
     } catch (err) {
-      setError((err as Error).message)
+      if (err instanceof ApiError) {
+        setFieldErrors(err.fieldErrors)
+      }
+      setError(getErrorMessage(err, 'Request failed'))
     } finally {
       setLoading(false)
     }
@@ -102,19 +116,22 @@ function AuthForm({ reason, onClose, onSuccess }: FormProps) {
             <div className="field">
               <label htmlFor="name">Full name</label>
               <input id="name" autoComplete="name" required autoFocus value={form.name} onChange={set('name')} />
+              {fieldErrors.name && <p className="field-error" role="alert">{fieldErrors.name}</p>}
             </div>
           )}
           <div className="field">
             <label htmlFor="email">Email</label>
             <input id="email" type="email" autoComplete="email" required autoFocus={isLogin}
               value={form.email} onChange={set('email')} />
+            {fieldErrors.email && <p className="field-error" role="alert">{fieldErrors.email}</p>}
           </div>
           <div className="field">
             <label htmlFor="password">Password</label>
             <input id="password" type="password" required
               autoComplete={isLogin ? 'current-password' : 'new-password'}
               value={form.password} onChange={set('password')} />
-            {!isLogin && <p className="hint">At least 6 characters.</p>}
+            {!isLogin && <p className="hint">At least 8 characters, with a letter and a number.</p>}
+            {fieldErrors.password && <p className="field-error" role="alert">{fieldErrors.password}</p>}
           </div>
           {!isLogin && (
             <div className="field">

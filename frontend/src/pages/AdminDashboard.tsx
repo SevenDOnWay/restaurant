@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { getErrorMessage } from '../api'
 import RevenueChart from '../components/dashboard/RevenueChart'
 import BestSellersList from '../components/dashboard/BestSellersList'
 import RatingCards from '../components/dashboard/RatingCards'
@@ -37,8 +38,7 @@ export default function AdminDashboard() {
       setRatings(ratingData)
       setLastRefreshed(new Date().toLocaleTimeString())
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to connect to backend server'
-      setError(msg)
+      setError(getErrorMessage(err, 'Failed to connect to backend server'))
       console.error('Failed to load dashboard data:', err)
     } finally {
       setIsRefreshing(false)
