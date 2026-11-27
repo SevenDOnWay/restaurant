@@ -34,7 +34,7 @@ export default function Menu() {
         <div className="section-heading menu-heading"><div><span className="eyebrow">PICK YOUR FAVORITE</span><h2>Our menu</h2></div><span className="menu-count">{visibleDishes.length} items</span></div>
         <div className="category-tabs" role="group" aria-label="Filter menu by category">
           {categories.map(category => (
-            <button key={category} type="button" className={`category-tab${activeCategory === category ? ' selected' : ''}`}
+            <button key={category} type="button" className={`category-tab-button${activeCategory === category ? ' active' : ''}`}
               onClick={() => setActiveCategory(category)}>{category}</button>
           ))}
         </div>
