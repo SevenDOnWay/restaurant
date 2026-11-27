@@ -87,6 +87,17 @@ export default function Navbar({ onLogin }: Props) {
                         </NavLink>
 
                         <NavLink
+                          to="/menu-management"
+                          className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
+                          onClick={() => setStaffMenuOpen(false)}
+                        >
+                          <div>
+                            <strong>Menu Management</strong>
+                            <small>Add, edit, filter and remove dishes</small>
+                          </div>
+                        </NavLink>
+
+                        <NavLink
                           to="/inventory"
                           className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
                           onClick={() => setStaffMenuOpen(false)}

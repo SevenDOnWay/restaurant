@@ -6,6 +6,7 @@ import org.example.backend.auth.jwt.JwtAuthFilter;
 import org.example.backend.auth.jwt.JwtService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -90,6 +91,10 @@ public class SecurityConfig {
 						.requestMatchers("/api/auth/**").permitAll()
 						// Allow public booking endpoints
 						.requestMatchers("/api/bookings/**").permitAll()
+
+						// Public menu; managing dishes is for ADMIN and MANAGER
+						.requestMatchers(HttpMethod.GET, "/api/menu").permitAll()
+						.requestMatchers("/api/menu-items/**", "/api/categories").hasAnyRole("ADMIN", "MANAGER")
 
 						// Role-Based Access Control for Staff Modules
 						.requestMatchers("/api/dashboard/**", "/api/inventory/**").hasAnyRole("ADMIN", "MANAGER")
