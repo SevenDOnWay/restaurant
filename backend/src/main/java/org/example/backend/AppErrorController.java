@@ -23,15 +23,12 @@ public class AppErrorController implements ErrorController {
     public ResponseEntity<?> handleError(HttpServletRequest request) {
         int status = resolveStatus(request);
         String path = resolvePath(request);
-        String rawMessage = (String) request.getAttribute(RequestDispatcher.ERROR_MESSAGE);
+        String reason = defaultReason(status);
 
         if (isApiRequest(request, path)) {
-            String message = (rawMessage != null && !rawMessage.isBlank())
-                    ? rawMessage
-                    : defaultReason(status);
             return ResponseEntity.status(status)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(buildErrorJson(status, message, path));
+                    .body(buildErrorJson(status, reason, path));
         }
 
         if (status == HttpStatus.UNAUTHORIZED.value()) {
@@ -40,23 +37,28 @@ public class AppErrorController implements ErrorController {
                     .build();
         }
 
-        String title = defaultTitle(status);
-        String reason = (rawMessage != null && !rawMessage.isBlank() && status != HttpStatus.NOT_FOUND.value())
-                ? rawMessage
-                : defaultReason(status);
-
         return ResponseEntity.status(status)
                 .contentType(new MediaType(MediaType.TEXT_HTML, java.nio.charset.StandardCharsets.UTF_8))
-                .body(renderErrorHtml(status, title, reason, path));
+                .body(renderErrorHtml(status, defaultTitle(status), reason, path));
     }
 
     public static Map<String, Object> buildErrorJson(int status, String message, String path) {
         HttpStatus resolved = HttpStatus.resolve(status);
         String code = resolved != null ? resolved.name() : "ERROR_" + status;
+        return buildErrorJson(status, code, message, Map.of(), path);
+    }
+
+    public static Map<String, Object> buildErrorJson(
+            int status,
+            String code,
+            String message,
+            Map<String, String> fieldErrors,
+            String path
+    ) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("code", code);
         body.put("message", message);
-        body.put("fieldErrors", Map.of());
+        body.put("fieldErrors", fieldErrors != null ? fieldErrors : Map.of());
         body.put("path", path);
         body.put("timestamp", OffsetDateTime.now(ZoneOffset.UTC).toString());
         return body;
