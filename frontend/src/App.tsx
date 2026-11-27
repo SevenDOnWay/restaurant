@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth-context'
 import AuthModal from './components/AuthModal'
@@ -17,6 +17,17 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false)
   const [reason, setReason] = useState('')
   const afterLogin = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('login') === '1' && !user) {
+      setReason('Please log in to continue.')
+      setAuthOpen(true)
+      params.delete('login')
+      const qs = params.toString()
+      window.history.replaceState({}, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash)
+    }
+  }, [user])
 
   function openAuth(why = '', after?: () => void) {
     setReason(why)
