@@ -5,6 +5,7 @@ import AuthModal from './components/AuthModal'
 import Navbar from './components/Navbar'
 import RoleGuard from './components/RoleGuard'
 import Booking from './pages/Booking'
+import Cart from './pages/Cart'
 import Home from './pages/Home'
 import Menu from './pages/Menu'
 import MenuManagement from './pages/MenuManagement'
@@ -55,6 +56,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/menu" element={<Menu />} />
+          <Route path="/cart" element={<Cart />} />
           <Route path="/booking" element={<Booking openAuth={openAuth} />} />
           <Route
             path="/admin"
