@@ -1,43 +1,107 @@
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, useEffect, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../cart-context'
 import { useAuth } from '../auth-context'
+import { api, getErrorMessage } from '../api'
 import '../styles/cart.css'
+
+interface CheckoutResponse {
+  orderId: number
+  orderCode: string
+  totalAmount: number
+  itemCount: number
+}
 
 export default function Cart() {
   const { items, totalCount, subtotal, taxAmount, totalAmount, updateQuantity, removeFromCart, updateNote, clearCart } = useCart()
   const { user } = useAuth()
+  const navigate = useNavigate()
 
-  const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN')
-  const [tableNumber, setTableNumber] = useState('')
+  const isStaff = Boolean(user && user.role !== 'CUSTOMER')
+
+  const [orderType, setOrderType] = useState<'DELIVERY' | 'TAKEAWAY'>('DELIVERY')
   const [customerName, setCustomerName] = useState(user?.name || '')
   const [phone, setPhone] = useState('')
+  const [deliveryAddress, setDeliveryAddress] = useState('')
   const [generalNote, setGeneralNote] = useState('')
+
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
   const [placedOrder, setPlacedOrder] = useState<{
+    orderId?: number
     code: string
     orderType: string
-    tableNumber?: string
     customerName: string
+    deliveryAddress?: string
     totalAmount: number
     itemCount: number
   } | null>(null)
 
-  function handleCheckout(e: FormEvent) {
+  useEffect(() => {
+    if (user?.name && !customerName) {
+      setCustomerName(user.name)
+    }
+  }, [user, customerName])
+
+  async function handleCheckout(e: FormEvent) {
     e.preventDefault()
     if (items.length === 0) return
+    setError(null)
 
-    const simulatedCode = 'ORD-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000)
-    
-    setPlacedOrder({
-      code: simulatedCode,
-      orderType,
-      tableNumber: orderType === 'DINE_IN' ? (tableNumber || 'Unassigned') : undefined,
-      customerName: customerName.trim() || 'Guest Customer',
-      totalAmount,
-      itemCount: totalCount,
-    })
+    if (!user) {
+      navigate('/login?redirect=/cart')
+      return
+    }
 
-    clearCart()
+    if (isStaff) {
+      setError('Staff accounts cannot place customer delivery or takeaway orders. Please sign in as a customer.')
+      return
+    }
+
+    if (orderType === 'DELIVERY' && (!deliveryAddress.trim() || !phone.trim())) {
+      setError('Delivery address and phone number are required for delivery orders.')
+      return
+    }
+
+    try {
+      setIsSubmitting(true)
+
+      // 1. Update cart metadata (orderType and note)
+      await api('/cart', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          orderType,
+          note: generalNote.trim() || undefined,
+        }),
+      })
+
+      // 2. Execute atomic checkout via fn_checkout_cart
+      const checkoutRes = await api<CheckoutResponse>('/cart/checkout', {
+        method: 'POST',
+        body: JSON.stringify({
+          recipientName: customerName.trim() || user.name,
+          recipientPhone: phone.trim() || undefined,
+          deliveryAddress: orderType === 'DELIVERY' ? deliveryAddress.trim() : undefined,
+        }),
+      })
+
+      setPlacedOrder({
+        orderId: checkoutRes.orderId,
+        code: checkoutRes.orderCode,
+        orderType,
+        customerName: customerName.trim() || user.name,
+        deliveryAddress: orderType === 'DELIVERY' ? deliveryAddress.trim() : undefined,
+        totalAmount: checkoutRes.totalAmount,
+        itemCount: checkoutRes.itemCount,
+      })
+
+      clearCart()
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to complete checkout. Please try again.'))
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -57,6 +121,14 @@ export default function Cart() {
           )}
         </div>
 
+        {/* Error Alert */}
+        {error && (
+          <div className="auth-alert auth-alert-error" style={{ marginBottom: '20px' }}>
+            <span>⚠️</span>
+            <div>{error}</div>
+          </div>
+        )}
+
         {/* Empty State */}
         {items.length === 0 && !placedOrder && (
           <div className="cart-empty-state">
@@ -72,17 +144,20 @@ export default function Cart() {
         {/* Order Confirmed Success Card */}
         {placedOrder && (
           <div className="cart-success-card">
-            <div className="success-badge">✓ ORDER PLACED (STAGED)</div>
+            <div className="success-badge">✓ ORDER CONFIRMED</div>
             <h2>Thank you for your order!</h2>
             <p className="success-code">Order Code: <strong>{placedOrder.code}</strong></p>
             <div className="order-summary-box">
-              <div><strong>Type:</strong> {placedOrder.orderType === 'DINE_IN' ? `Dine-in (Table ${placedOrder.tableNumber})` : 'Takeaway'}</div>
+              <div><strong>Type:</strong> {placedOrder.orderType === 'DELIVERY' ? '🛵 Delivery' : '🛍️ Takeaway'}</div>
               <div><strong>Customer:</strong> {placedOrder.customerName}</div>
+              {placedOrder.deliveryAddress && (
+                <div><strong>Address:</strong> {placedOrder.deliveryAddress}</div>
+              )}
               <div><strong>Items:</strong> {placedOrder.itemCount} items</div>
               <div><strong>Total:</strong> {placedOrder.totalAmount.toLocaleString('vi-VN')}₫ (incl. 8% VAT)</div>
             </div>
-            <p className="note-alert">
-              💡 <em>Note: This order was simulated in the frontend. Backend & database persistence will be connected in the next phase!</em>
+            <p className="note-alert" style={{ background: '#f0fdf4', borderColor: '#bbf7d0', color: '#166534' }}>
+              🎉 <em>Your order has been recorded in the database. Our kitchen has received it and is preparing your meal!</em>
             </p>
             <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
               <button type="button" className="secondary-button" onClick={() => setPlacedOrder(null)}>
@@ -179,14 +254,14 @@ export default function Cart() {
               <form onSubmit={handleCheckout} className="cart-summary-card">
                 <h2>Order Summary</h2>
 
-                {/* Dine-in vs Takeaway Toggle */}
+                {/* Delivery vs Takeaway Toggle */}
                 <div className="order-type-tabs">
                   <button
                     type="button"
-                    className={`order-type-btn ${orderType === 'DINE_IN' ? 'active' : ''}`}
-                    onClick={() => setOrderType('DINE_IN')}
+                    className={`order-type-btn ${orderType === 'DELIVERY' ? 'active' : ''}`}
+                    onClick={() => setOrderType('DELIVERY')}
                   >
-                    🍽️ Dine-in
+                    🛵 Delivery
                   </button>
                   <button
                     type="button"
@@ -198,28 +273,13 @@ export default function Cart() {
                 </div>
 
                 <div className="summary-fields">
-                  {orderType === 'DINE_IN' && (
-                    <div className="form-group">
-                      <label htmlFor="cart-table">Table Number (Optional)</label>
-                      <input
-                        id="cart-table"
-                        type="text"
-                        className="input"
-                        placeholder="e.g. T03"
-                        value={tableNumber}
-                        onChange={e => setTableNumber(e.target.value)}
-                        maxLength={10}
-                      />
-                    </div>
-                  )}
-
                   <div className="form-group">
-                    <label htmlFor="cart-name">Contact Name</label>
+                    <label htmlFor="cart-name">Recipient Name *</label>
                     <input
                       id="cart-name"
                       type="text"
                       className="input"
-                      placeholder="Your name"
+                      placeholder="e.g. Nguyen Van A"
                       value={customerName}
                       onChange={e => setCustomerName(e.target.value)}
                       required
@@ -227,7 +287,7 @@ export default function Cart() {
                   </div>
 
                   <div className="form-group">
-                    <label htmlFor="cart-phone">Phone Number (Optional)</label>
+                    <label htmlFor="cart-phone">Phone Number {orderType === 'DELIVERY' ? '*' : '(Optional)'}</label>
                     <input
                       id="cart-phone"
                       type="tel"
@@ -235,8 +295,24 @@ export default function Cart() {
                       placeholder="e.g. 0912345678"
                       value={phone}
                       onChange={e => setPhone(e.target.value)}
+                      required={orderType === 'DELIVERY'}
                     />
                   </div>
+
+                  {orderType === 'DELIVERY' && (
+                    <div className="form-group">
+                      <label htmlFor="cart-address">Delivery Address *</label>
+                      <input
+                        id="cart-address"
+                        type="text"
+                        className="input"
+                        placeholder="House number, street, ward, district..."
+                        value={deliveryAddress}
+                        onChange={e => setDeliveryAddress(e.target.value)}
+                        required
+                      />
+                    </div>
+                  )}
 
                   <div className="form-group">
                     <label htmlFor="cart-general-note">Order Instructions</label>
@@ -244,7 +320,7 @@ export default function Cart() {
                       id="cart-general-note"
                       type="text"
                       className="input"
-                      placeholder="Delivery or kitchen instructions..."
+                      placeholder="e.g. Please ring bell, leave at gate..."
                       value={generalNote}
                       onChange={e => setGeneralNote(e.target.value)}
                     />
@@ -268,12 +344,28 @@ export default function Cart() {
                   </div>
                 </div>
 
-                <p className="staging-disclaimer">
-                  ℹ️ <em>Database integration will sync orders to PostgreSQL in the next phase.</em>
-                </p>
+                {!user && (
+                  <div className="cart-auth-notice" style={{ padding: '12px', background: '#fef3c7', borderRadius: '8px', marginBottom: '14px', fontSize: '13px', color: '#92400e' }}>
+                    🔒 Please log in as a customer to checkout.
+                  </div>
+                )}
 
-                <button type="submit" className="primary-button cart-checkout-btn">
-                  Place Order ({totalAmount.toLocaleString('vi-VN')}₫) <span>→</span>
+                {isStaff && (
+                  <div className="cart-auth-notice" style={{ padding: '12px', background: '#fee2e2', borderRadius: '8px', marginBottom: '14px', fontSize: '13px', color: '#991b1b' }}>
+                    ⚠️ Logged in as staff ({user?.role}). Carts are reserved for customer accounts.
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="primary-button cart-checkout-btn"
+                  disabled={isSubmitting || isStaff}
+                >
+                  {isSubmitting
+                    ? 'Placing Order...'
+                    : !user
+                    ? 'Log in to Checkout →'
+                    : `Place Order (${totalAmount.toLocaleString('vi-VN')}₫) →`}
                 </button>
               </form>
             </div>

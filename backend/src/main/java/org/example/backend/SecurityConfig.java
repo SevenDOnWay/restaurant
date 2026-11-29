@@ -96,6 +96,9 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/menu").permitAll()
 						.requestMatchers("/api/menu-items/**", "/api/categories").hasAnyRole("ADMIN", "MANAGER")
 
+						// Shopping Cart for Customers
+						.requestMatchers("/api/cart/**").hasRole("CUSTOMER")
+
 						// Role-Based Access Control for Staff Modules
 						.requestMatchers("/api/dashboard/**", "/api/inventory/**").hasAnyRole("ADMIN", "MANAGER")
 						.requestMatchers("/api/pos/**").hasAnyRole("CASHIER", "MANAGER", "ADMIN")

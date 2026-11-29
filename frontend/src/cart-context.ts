@@ -21,6 +21,7 @@ export type CartContextValue = {
   removeFromCart: (id: number | string) => void
   updateNote: (id: number | string, note: string) => void
   clearCart: () => void
+  refreshCart?: () => Promise<void>
 }
 
 export const CartContext = createContext<CartContextValue | null>(null)
