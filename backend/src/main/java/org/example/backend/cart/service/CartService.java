@@ -284,6 +284,7 @@ public class CartService {
                     m.getImageUrl(),
                     m.getCategory() != null ? m.getCategory().getName() : "General",
                     price,
+                    price,
                     ci.getQuantity(),
                     lineTotal,
                     ci.getNote(),

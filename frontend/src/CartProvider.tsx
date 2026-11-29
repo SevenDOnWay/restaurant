@@ -8,12 +8,13 @@ const STORAGE_KEY = 'happybites_cart'
 interface ApiCartItem {
   menuItemId: number
   name: string
-  sku: string
-  price: number
+  sku?: string
+  price?: number
+  currentPrice?: number
   imageUrl?: string | null
   quantity: number
   note?: string
-  lineTotal: number
+  lineTotal?: number
 }
 
 interface ApiCartResponse {
@@ -53,7 +54,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           res.items.map(i => ({
             id: i.menuItemId,
             name: i.name,
-            price: i.price,
+            price: Number(i.price ?? i.currentPrice ?? 0),
             imageUrl: i.imageUrl,
             quantity: i.quantity,
             note: i.note,
@@ -116,7 +117,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
               res.items.map(i => ({
                 id: i.menuItemId,
                 name: i.name,
-                price: i.price,
+                price: Number(i.price ?? i.currentPrice ?? 0),
                 imageUrl: i.imageUrl,
                 quantity: i.quantity,
                 note: i.note,
@@ -196,8 +197,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const totalCount = items.reduce((acc, item) => acc + item.quantity, 0)
-  const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0)
+  const totalCount = items.reduce((acc, item) => acc + (item.quantity || 1), 0)
+  const subtotal = items.reduce((acc, item) => acc + (Number(item.price) || 0) * (item.quantity || 1), 0)
   const taxAmount = Math.round(subtotal * 0.08) // 8% VAT
   const totalAmount = subtotal + taxAmount
 

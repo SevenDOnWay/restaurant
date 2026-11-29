@@ -177,7 +177,9 @@ export default function Cart() {
             <div className="cart-items-column">
               <div className="cart-items-list">
                 {items.map(item => {
-                  const lineTotal = item.price * item.quantity
+                  const unitPrice = Number(item.price) || 0
+                  const qty = Number(item.quantity) || 1
+                  const lineTotal = unitPrice * qty
                   return (
                     <article className="cart-item-card" key={item.id}>
                       <div className="cart-item-main">
@@ -202,7 +204,7 @@ export default function Cart() {
                           </div>
 
                           <div className="cart-item-unit-price">
-                            {item.price.toLocaleString('vi-VN')}₫ each
+                            {unitPrice.toLocaleString('vi-VN')}₫ each
                           </div>
 
                           <div className="cart-item-actions">
@@ -332,15 +334,15 @@ export default function Cart() {
                 <div className="summary-totals">
                   <div className="summary-row">
                     <span>Subtotal ({totalCount} items)</span>
-                    <strong>{subtotal.toLocaleString('vi-VN')}₫</strong>
+                    <strong>{(subtotal || 0).toLocaleString('vi-VN')}₫</strong>
                   </div>
                   <div className="summary-row">
                     <span>VAT (8%)</span>
-                    <span>{taxAmount.toLocaleString('vi-VN')}₫</span>
+                    <span>{(taxAmount || 0).toLocaleString('vi-VN')}₫</span>
                   </div>
                   <div className="summary-row summary-grand-total">
                     <span>Grand Total</span>
-                    <strong>{totalAmount.toLocaleString('vi-VN')}₫</strong>
+                    <strong>{(totalAmount || 0).toLocaleString('vi-VN')}₫</strong>
                   </div>
                 </div>
 
@@ -365,7 +367,7 @@ export default function Cart() {
                     ? 'Placing Order...'
                     : !user
                     ? 'Log in to Checkout →'
-                    : `Place Order (${totalAmount.toLocaleString('vi-VN')}₫) →`}
+                    : `Place Order (${(totalAmount || 0).toLocaleString('vi-VN')}₫) →`}
                 </button>
               </form>
             </div>

@@ -7,6 +7,7 @@ public record CartItemDto(
         String name,
         String imageUrl,
         String category,
+        BigDecimal price,
         BigDecimal currentPrice,
         short quantity,
         BigDecimal lineTotal,
