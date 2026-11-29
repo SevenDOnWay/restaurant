@@ -4,6 +4,9 @@ import org.example.backend.cart.dto.AddCartItemRequest;
 import org.example.backend.cart.dto.CartResponse;
 import org.example.backend.cart.dto.CheckoutCartRequest;
 import org.example.backend.cart.dto.CheckoutResponse;
+import org.example.backend.cart.entity.CartItem;
+import org.example.backend.cart.entity.CartItemId;
+import org.example.backend.cart.repository.CartItemRepository;
 import org.example.backend.cart.service.CartService;
 import org.example.backend.menu.MenuItem;
 import org.example.backend.menu.MenuItemRepository;
@@ -36,6 +39,9 @@ public class CartServiceIntegrationTest {
 
     @Autowired
     private MenuItemRepository menuItemRepository;
+
+    @Autowired
+    private CartItemRepository cartItemRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -170,6 +176,21 @@ public class CartServiceIntegrationTest {
         assertFalse(afterAdd.items().isEmpty());
         assertEquals(dish.getId(), afterAdd.items().get(0).menuItemId());
         assertEquals("Extra crispy", afterAdd.items().get(0).note());
+
+        // 4b. Test removeItem - does it really delete from database?
+        cartService.removeItem(email, dish.getId());
+        CartItemId checkItemId = new CartItemId(afterAdd.cartId(), dish.getId());
+        Integer dbCount = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM cart_items WHERE cart_id = ? AND menu_item_id = ?",
+                Integer.class,
+                afterAdd.cartId(), dish.getId()
+        );
+        System.out.println("DEBUG: Direct SQL count in cart_items table after removeItem = " + dbCount);
+        assertEquals(0, dbCount, "Direct SQL count in cart_items must be 0 after removeItem!");
+
+        // Re-add item for checkout test
+        afterAdd = cartService.addItem(email, new AddCartItemRequest(dish.getId(), (short) 2, "Extra crispy"));
+        assertEquals(1, afterAdd.lineCount());
 
         // 5. Test checkout with fn_checkout_cart
         CheckoutCartRequest checkoutReq = new CheckoutCartRequest(

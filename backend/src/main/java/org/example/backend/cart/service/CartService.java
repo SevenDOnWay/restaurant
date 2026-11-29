@@ -149,8 +149,8 @@ public class CartService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not in cart"));
 
         if (req.quantity() <= 0) {
-            cart.getItems().remove(item);
-            cartItemRepository.delete(item);
+            cart.getItems().removeIf(ci -> ci.getId() != null && ci.getId().getMenuItemId().equals(menuItemId));
+            cartItemRepository.deleteByCartIdAndMenuItemId(cart.getId(), menuItemId);
         } else {
             item.setQuantity(req.quantity());
             if (req.note() != null) {
@@ -198,6 +198,8 @@ public class CartService {
 
         Cart cart = cartOpt.get();
         cart.getItems().clear();
+        cartItemRepository.deleteByCartId(cart.getId());
+        cart.setUpdatedAt(OffsetDateTime.now());
         cartRepository.save(cart);
 
         return buildCartResponse(cart);

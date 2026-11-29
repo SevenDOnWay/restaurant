@@ -33,7 +33,7 @@ interface ApiCartResponse {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
-  const isCustomer = user?.role === 'CUSTOMER'
+  const isCustomer = Boolean(localStorage.getItem('token')) && (!user?.role || user.role.toUpperCase() === 'CUSTOMER')
 
   const [items, setItems] = useState<CartItem[]>(() => {
     try {
