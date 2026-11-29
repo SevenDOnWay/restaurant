@@ -20,7 +20,7 @@ import type {
   UnpaidOrder,
   TableStatus,
   PaymentMethod,
-} from '../services/mockData'
+} from '../types/restaurant'
 
 export default function CashierPOS() {
   const [tables, setTables] = useState<RestaurantTable[]>([])

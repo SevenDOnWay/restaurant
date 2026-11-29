@@ -1,5 +1,6 @@
 package org.example.backend;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletResponse;
 import org.example.backend.auth.jwt.JwtAuthFilter;
@@ -85,6 +86,8 @@ public class SecurityConfig {
 						})
 				)
 				.authorizeHttpRequests(auth -> auth
+						// Allow async SSE completion dispatches after initial JWT auth passes
+						.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
 						// React static files
 						.requestMatchers("/", "/index.html", "/assets/**", "/*.svg", "/favicon.ico").permitAll()
 						// Public Auth endpoints

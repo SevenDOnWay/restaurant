@@ -1,4 +1,4 @@
-import type { UnpaidOrder } from '../../services/mockData'
+import type { UnpaidOrder } from '../../types/restaurant'
 
 type Props = {
   orders: UnpaidOrder[]

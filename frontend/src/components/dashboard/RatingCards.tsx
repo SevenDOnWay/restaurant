@@ -1,4 +1,4 @@
-import type { MenuItemRating } from '../../services/mockData'
+import type { MenuItemRating } from '../../types/restaurant'
 
 type Props = {
   ratings: MenuItemRating[]

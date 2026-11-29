@@ -6,6 +6,7 @@ import org.example.backend.cart.entity.CartItem;
 import org.example.backend.cart.entity.CartItemId;
 import org.example.backend.cart.repository.CartItemRepository;
 import org.example.backend.cart.repository.CartRepository;
+import org.example.backend.kitchen.service.KitchenService;
 import org.example.backend.menu.MenuItem;
 import org.example.backend.menu.MenuItemRepository;
 import org.example.backend.user.User;
@@ -32,19 +33,22 @@ public class CartService {
     private final MenuItemRepository menuItemRepository;
     private final UserRepository userRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final KitchenService kitchenService;
 
     public CartService(
             CartRepository cartRepository,
             CartItemRepository cartItemRepository,
             MenuItemRepository menuItemRepository,
             UserRepository userRepository,
-            JdbcTemplate jdbcTemplate
+            JdbcTemplate jdbcTemplate,
+            KitchenService kitchenService
     ) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.menuItemRepository = menuItemRepository;
         this.userRepository = userRepository;
         this.jdbcTemplate = jdbcTemplate;
+        this.kitchenService = kitchenService;
     }
 
     private User getCustomer(String email) {
@@ -250,6 +254,8 @@ public class CartService {
         String orderType = (String) order.get("order_type");
         String status = (String) order.get("status");
         BigDecimal totalAmount = (BigDecimal) order.get("total_amount");
+
+        kitchenService.notifyOrderChangedAfterCommit();
 
         return new CheckoutResponse(
                 orderId,

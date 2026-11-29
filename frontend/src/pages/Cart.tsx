@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../cart-context'
 import { useAuth } from '../auth-context'
 import { api, getErrorMessage } from '../api'
-import { createKitchenTicketFromOrder } from '../services/kitchenService'
 import '../styles/cart.css'
 
 interface CheckoutResponse {
@@ -106,22 +105,14 @@ export default function Cart() {
         imageUrl: item.imageUrl,
       }))
 
-      // Create ticket for kitchen KDS display
-      const ticket = createKitchenTicketFromOrder({
-        orderCode: checkoutRes.orderCode,
-        orderType,
-        customerName: customerName.trim() || user.name,
-        items: purchasedItems.map(i => ({
-          name: i.name,
-          quantity: i.quantity,
-          note: i.note,
-        })),
-      })
+      const shortCode = checkoutRes.orderCode?.includes('-')
+        ? 'K-' + checkoutRes.orderCode.split('-').pop()
+        : undefined
 
       setPlacedOrder({
         orderId: checkoutRes.orderId,
         code: checkoutRes.orderCode,
-        ticketId: ticket.ticketId,
+        ticketId: shortCode,
         orderType,
         customerName: customerName.trim() || user.name,
         deliveryAddress: orderType === 'DELIVERY' ? deliveryAddress.trim() : undefined,

@@ -118,4 +118,35 @@ class SecurityAuthorizationTests {
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void testKitchenSecurity() throws Exception {
+        // 1. Unauthenticated -> 401 Unauthorized
+        mockMvc.perform(get("/api/kitchen/tickets"))
+                .andExpect(status().isUnauthorized());
+
+        // 2. Customer token -> 403 Forbidden
+        String customerToken = createToken("cust@test.com", "CUSTOMER");
+        mockMvc.perform(get("/api/kitchen/tickets")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
+
+        // 3. Cashier token -> 403 Forbidden
+        String cashierToken = createToken("cashier@test.com", "CASHIER");
+        mockMvc.perform(get("/api/kitchen/tickets")
+                        .header("Authorization", "Bearer " + cashierToken))
+                .andExpect(status().isForbidden());
+
+        // 4. Cook token -> 200 OK
+        String cookToken = createToken("cook@test.com", "COOK");
+        mockMvc.perform(get("/api/kitchen/tickets")
+                        .header("Authorization", "Bearer " + cookToken))
+                .andExpect(status().isOk());
+
+        // 5. Manager token -> 200 OK
+        String managerToken = createToken("manager@test.com", "MANAGER");
+        mockMvc.perform(get("/api/kitchen/tickets")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk());
+    }
 }

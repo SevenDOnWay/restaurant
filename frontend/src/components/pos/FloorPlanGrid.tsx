@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RestaurantTable, TableStatus } from '../../services/mockData'
+import type { RestaurantTable, TableStatus } from '../../types/restaurant'
 
 type Props = {
   tables: RestaurantTable[]

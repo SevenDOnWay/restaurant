@@ -1,21 +1,17 @@
-import type { KitchenTicket } from '../../services/mockData'
+import type { KitchenTicket } from '../../types/restaurant'
 
 type Props = {
   tickets: KitchenTicket[]
-  pollSeconds: number
-  nextRefreshIn: number
-  onToggleInterval: (sec: number) => void
-  onSimulateTicket: () => void
-  onReset: () => void
+  sseConnected: boolean
+  loading: boolean
+  onSyncNow: () => void
 }
 
 export default function KitchenStatsBar({
   tickets,
-  pollSeconds,
-  nextRefreshIn,
-  onToggleInterval,
-  onSimulateTicket,
-  onReset,
+  sseConnected,
+  loading,
+  onSyncNow,
 }: Props) {
   const activeTickets = tickets.filter(t => !t.items.every(i => i.status === 'READY'))
   const allItems = activeTickets.flatMap(t => t.items)
@@ -49,38 +45,24 @@ export default function KitchenStatsBar({
       </div>
 
       <div className="kds-controls-group">
-        {/* Silent polling indicator */}
-        <div className="kds-sync-beacon">
-          <span className="kds-pulse-dot" />
+        <div className="kds-sync-beacon" title={sseConnected ? 'Connected via Server-Sent Events' : 'Reconnecting to kitchen stream...'}>
+          <span
+            className="kds-pulse-dot"
+            style={{ background: sseConnected ? '#16a34a' : '#dc2626' }}
+          />
           <span className="sync-text">
-            Auto-refresh in <strong>{nextRefreshIn}s</strong>
+            {sseConnected ? 'Live SSE' : 'Reconnecting...'}
           </span>
-          <div className="poll-interval-tabs">
-            {[5, 10].map(s => (
-              <button
-                key={s}
-                type="button"
-                className={`interval-btn ${pollSeconds === s ? 'active' : ''}`}
-                onClick={() => onToggleInterval(s)}
-              >
-                {s}s
-              </button>
-            ))}
-          </div>
         </div>
 
-        {/* Incoming task simulation */}
         <button
           type="button"
-          className="btn-simulate-ticket"
-          onClick={onSimulateTicket}
-          title="Push new ticket into kitchen queue"
+          className="btn-ghost-sm"
+          onClick={onSyncNow}
+          disabled={loading}
+          title="Force refresh kitchen queue from server"
         >
-          New Order Ticket
-        </button>
-
-        <button type="button" className="btn-ghost-sm" onClick={onReset} title="Reset demo queue">
-          Reset
+          {loading ? 'Syncing...' : 'Sync Now'}
         </button>
       </div>
     </div>

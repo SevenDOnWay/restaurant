@@ -1,5 +1,5 @@
 type FilterStatus = 'ALL_ACTIVE' | 'QUEUED' | 'COOKING' | 'READY'
-type FilterType = 'ALL' | 'DINE_IN' | 'TAKEAWAY'
+type FilterType = 'ALL' | 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'
 
 type Props = {
   statusFilter: FilterStatus
@@ -39,6 +39,7 @@ export default function KitchenFilters({
           { id: 'ALL', label: 'All Types' },
           { id: 'DINE_IN', label: 'Dine-In' },
           { id: 'TAKEAWAY', label: 'Takeaway' },
+          { id: 'DELIVERY', label: 'Delivery' },
         ].map(item => (
           <button
             key={item.id}

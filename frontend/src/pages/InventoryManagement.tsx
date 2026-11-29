@@ -6,7 +6,7 @@ import {
   restockItem,
   resetLowStock,
 } from '../services/dashboardService'
-import type { LowStockItem } from '../services/mockData'
+import type { LowStockItem } from '../types/restaurant'
 import '../styles/inventory.css'
 
 type SortField = 'stock' | 'reorder' | 'deficit' | 'status' | 'name' | 'category'

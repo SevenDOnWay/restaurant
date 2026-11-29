@@ -1,21 +1,22 @@
-import type { KitchenTicket } from '../../services/mockData'
+import type { KitchenTicket } from '../../types/restaurant'
 
 type Props = {
   ticket: KitchenTicket
   isNew?: boolean
-  onAdvanceItem: (ticketId: string, itemId: string) => void
-  onBumpTicket: (ticketId: string) => void
+  busy?: boolean
+  onAdvanceItem: (itemId: string) => void
+  onBumpTicket: (orderId: string) => void
 }
 
 export default function TicketCard({
   ticket,
   isNew,
+  busy,
   onAdvanceItem,
   onBumpTicket,
 }: Props) {
   const allReady = ticket.items.every(i => i.status === 'READY')
 
-  // Elapsed wait color coding
   const getElapsedBadgeClass = (mins: number) => {
     if (mins >= 20) return 'urgency-rush'
     if (mins >= 12) return 'urgency-warn'
@@ -28,7 +29,7 @@ export default function TicketCard({
         allReady ? 'ticket-all-ready' : ''
       }`}
     >
-      {/* Header with Table # & Elapsed Timer */}
+      {/* Header with Table / Channel & Elapsed Timer */}
       <div className="ticket-header">
         <div className="ticket-table-row">
           <span className="table-badge-large">{ticket.tableNumber}</span>
@@ -39,12 +40,25 @@ export default function TicketCard({
           <span className={`elapsed-timer ${getElapsedBadgeClass(ticket.elapsedMinutes)}`}>
             {ticket.elapsedMinutes}m
           </span>
-          <span className="ticket-id-tag">#{ticket.ticketId}</span>
+          <span className="ticket-id-tag">
+            #{ticket.ticketId}
+            {ticket.orderCode ? ` · ${ticket.orderCode}` : ''}
+          </span>
         </div>
       </div>
 
       <div className="ticket-server-sub">
-        Server: <strong>{ticket.serverName}</strong> | Ordered @ {ticket.createdAt}
+        {ticket.orderType === 'DINE_IN' ? 'Server' : 'Customer'}: <strong>{ticket.serverName}</strong> | Ordered @ {ticket.createdAt}
+        {ticket.deliveryAddress && (
+          <div style={{ marginTop: '4px', color: '#475569' }}>
+            Address: {ticket.deliveryAddress}
+          </div>
+        )}
+        {ticket.note && (
+          <div style={{ marginTop: '4px', color: '#b45309', fontWeight: 600 }}>
+            Order Note: {ticket.note}
+          </div>
+        )}
       </div>
 
       {/* Touch-Friendly Line Items */}
@@ -58,8 +72,9 @@ export default function TicketCard({
               key={item.id}
               type="button"
               className={`kds-item-row status-${item.status.toLowerCase()}`}
-              onClick={() => onAdvanceItem(ticket.ticketId, item.id)}
-              title="Tap to advance status"
+              onClick={() => !busy && onAdvanceItem(item.id)}
+              disabled={busy}
+              title={isReady ? 'Dish ready' : 'Tap to advance status'}
             >
               <div className="item-qty-name">
                 <span className="item-qty">{item.quantity}x</span>
@@ -84,7 +99,8 @@ export default function TicketCard({
         <button
           type="button"
           className={`btn-bump-ticket ${allReady ? 'btn-bump-ready' : ''}`}
-          onClick={() => onBumpTicket(ticket.ticketId)}
+          onClick={() => onBumpTicket(ticket.orderId)}
+          disabled={busy}
         >
           {allReady ? 'Bump Ticket' : 'Mark All Ready'}
         </button>

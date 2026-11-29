@@ -14,7 +14,7 @@ import type {
   DailyRevenueRecord,
   BestSellerItem,
   MenuItemRating,
-} from '../services/mockData'
+} from '../types/restaurant'
 
 export default function AdminDashboard() {
   const [revenue, setRevenue] = useState<DailyRevenueRecord[]>([])
