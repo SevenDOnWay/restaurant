@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../cart-context'
 import { useAuth } from '../auth-context'
 import { api, getErrorMessage } from '../api'
+import { createKitchenTicketFromOrder } from '../services/kitchenService'
 import '../styles/cart.css'
 
 interface CheckoutResponse {
@@ -31,11 +32,20 @@ export default function Cart() {
   const [placedOrder, setPlacedOrder] = useState<{
     orderId?: number
     code: string
+    ticketId?: string
     orderType: string
     customerName: string
     deliveryAddress?: string
     totalAmount: number
     itemCount: number
+    items: Array<{
+      id: number | string
+      name: string
+      price: number
+      quantity: number
+      note?: string
+      imageUrl?: string | null
+    }>
   } | null>(null)
 
   useEffect(() => {
@@ -86,14 +96,38 @@ export default function Cart() {
         }),
       })
 
+      // Snapshot purchased items before clearing
+      const purchasedItems = items.map(item => ({
+        id: item.id,
+        name: item.name,
+        price: Number(item.price) || 0,
+        quantity: Number(item.quantity) || 1,
+        note: item.note,
+        imageUrl: item.imageUrl,
+      }))
+
+      // Create ticket for kitchen KDS display
+      const ticket = createKitchenTicketFromOrder({
+        orderCode: checkoutRes.orderCode,
+        orderType,
+        customerName: customerName.trim() || user.name,
+        items: purchasedItems.map(i => ({
+          name: i.name,
+          quantity: i.quantity,
+          note: i.note,
+        })),
+      })
+
       setPlacedOrder({
         orderId: checkoutRes.orderId,
         code: checkoutRes.orderCode,
+        ticketId: ticket.ticketId,
         orderType,
         customerName: customerName.trim() || user.name,
         deliveryAddress: orderType === 'DELIVERY' ? deliveryAddress.trim() : undefined,
         totalAmount: checkoutRes.totalAmount,
-        itemCount: checkoutRes.itemCount,
+        itemCount: purchasedItems.reduce((acc, it) => acc + it.quantity, 0),
+        items: purchasedItems,
       })
 
       clearCart()
@@ -153,11 +187,42 @@ export default function Cart() {
               {placedOrder.deliveryAddress && (
                 <div><strong>Address:</strong> {placedOrder.deliveryAddress}</div>
               )}
-              <div><strong>Items:</strong> {placedOrder.itemCount} items</div>
-              <div><strong>Total:</strong> {placedOrder.totalAmount.toLocaleString('vi-VN')}₫ (incl. 8% VAT)</div>
+              <div><strong>Total:</strong> {(placedOrder.totalAmount || 0).toLocaleString('vi-VN')}₫ (incl. 8% VAT)</div>
             </div>
+
+            {/* Clear Itemized Dishes Breakdown */}
+            {placedOrder.items && placedOrder.items.length > 0 && (
+              <div className="confirmed-items-card">
+                <h3>Ordered Dishes ({placedOrder.items.length})</h3>
+                <div className="confirmed-items-list">
+                  {placedOrder.items.map(item => (
+                    <div key={item.id} className="confirmed-item-row">
+                      <div className="confirmed-item-left">
+                        {item.imageUrl ? (
+                          <img src={item.imageUrl} alt={item.name} className="confirmed-item-thumb" />
+                        ) : (
+                          <span className="confirmed-item-icon">🍔</span>
+                        )}
+                        <div>
+                          <div className="confirmed-item-title">
+                            <strong>{item.quantity}x</strong> {item.name}
+                          </div>
+                          {item.note && (
+                            <div className="confirmed-item-note">Note: {item.note}</div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="confirmed-item-price">
+                        {(item.price * item.quantity).toLocaleString('vi-VN')}₫
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <p className="note-alert" style={{ background: '#f0fdf4', borderColor: '#bbf7d0', color: '#166534' }}>
-              🎉 <em>Your order has been recorded in the database. Our kitchen has received it and is preparing your meal!</em>
+              🎉 <em>Your order {placedOrder.ticketId ? `(#${placedOrder.ticketId}) ` : ''}has been recorded in the database and sent to the Kitchen Display System (KDS)!</em>
             </p>
             <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
               <button type="button" className="secondary-button" onClick={() => setPlacedOrder(null)}>

@@ -387,3 +387,76 @@
   border-radius: 8px;
   margin: 0;
 }
+
+/* Confirmed Items Breakdown in Receipt Card */
+.confirmed-items-card {
+  margin: 16px 0;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.confirmed-items-card h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  padding: 10px 14px;
+  background: var(--wash);
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+  color: var(--ink);
+}
+
+.confirmed-items-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.confirmed-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.confirmed-item-row:last-child {
+  border-bottom: none;
+}
+
+.confirmed-item-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.confirmed-item-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.confirmed-item-icon {
+  font-size: 1.4rem;
+}
+
+.confirmed-item-title strong {
+  color: var(--tomato);
+  margin-right: 4px;
+}
+
+.confirmed-item-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-style: italic;
+  margin-top: 2px;
+}
+
+.confirmed-item-price {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}

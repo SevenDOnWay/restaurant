@@ -96,6 +96,40 @@ export function simulateIncomingTicket(): { newTicket: KitchenTicket; allTickets
   return { newTicket, allTickets }
 }
 
+export function createKitchenTicketFromOrder(order: {
+  orderCode: string
+  orderType: string
+  tableNumber?: string
+  customerName?: string
+  items: Array<{ name: string; quantity: number; note?: string }>
+}): KitchenTicket {
+  const tickets = getKitchenTickets()
+  const codeParts = order.orderCode.split('-')
+  const ticketId = 'K-' + (codeParts.length > 1 ? codeParts[codeParts.length - 1] : String(Math.floor(100 + Math.random() * 900)))
+
+  const newTicket: KitchenTicket = {
+    ticketId,
+    orderId: order.orderCode,
+    tableNumber: order.tableNumber || (order.orderType === 'DELIVERY' ? '🛵 Delivery' : '🛍️ Takeaway'),
+    orderType: order.orderType === 'DINE_IN' ? 'DINE_IN' : 'TAKEAWAY',
+    createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    elapsedMinutes: 0,
+    urgency: 'NORMAL',
+    serverName: order.customerName || 'Online Order',
+    items: order.items.map((it, idx) => ({
+      id: `ki-${order.orderCode}-${idx}-${Date.now()}`,
+      dishName: it.name,
+      quantity: it.quantity,
+      modifiers: it.note || '',
+      status: 'QUEUED',
+    })),
+  }
+
+  const allTickets = [newTicket, ...tickets]
+  saveKitchenTickets(allTickets)
+  return newTicket
+}
+
 export function resetKitchenData(): KitchenTicket[] {
   localStorage.removeItem(KITCHEN_KEY)
   return initialKitchenTickets
