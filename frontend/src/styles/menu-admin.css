@@ -1,0 +1,17 @@
+.menu-admin { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+.menu-admin header, .menu-admin footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.menu-admin-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-items: end; margin: 16px 0; }
+.menu-admin label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+.menu-admin input, .menu-admin select, .menu-admin textarea { padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; }
+.menu-admin button:not(.primary-button) { padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); cursor: pointer; }
+.menu-admin button:disabled { opacity: .5; cursor: default; }
+.menu-admin button.danger { color: var(--tomato-dark); margin-left: 6px; }
+.menu-admin-table { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 16px; }
+.menu-admin table { width: 100%; border-collapse: collapse; }
+.menu-admin th, .menu-admin td { padding: 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.menu-admin-error { color: var(--tomato-dark); }
+.menu-admin-toast { position: fixed; right: 16px; bottom: 16px; padding: 12px 16px; background: var(--basil); color: #fff; border-radius: var(--radius); z-index: 1100; }
+.menu-admin-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); display: grid; place-items: center; padding: 16px; z-index: 1000; }
+.menu-admin-dialog { width: min(520px, 100%); max-height: 90vh; overflow-y: auto; background: var(--paper); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.menu-admin-dialog label.check { flex-direction: row; align-items: center; }
+.menu-admin-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }

@@ -1,0 +1,417 @@
+/* ---------- Kitchen Display System (KDS) Styles ---------- */
+.kds-page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 28px clamp(16px, 2.5vw, 36px) 80px;
+}
+
+.kds-top-bar {
+  margin-bottom: 20px;
+}
+
+/* Silent Visual-Only Flash Banner */
+.kds-silent-flash-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fef08a;
+  border: 2px solid #eab308;
+  color: #854d0e;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 20px;
+  animation: flashPulse 1s infinite alternate;
+}
+
+@keyframes flashPulse {
+  from { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.4); }
+  to { box-shadow: 0 0 0 10px rgba(234, 179, 8, 0); }
+}
+
+.flash-beacon {
+  color: #ca8a04;
+  font-size: 1.4rem;
+  animation: beaconBlink 0.6s infinite alternate;
+}
+
+@keyframes beaconBlink {
+  from { opacity: 0.3; }
+  to { opacity: 1; }
+}
+
+/* KDS Stats & Synchronization Bar */
+.kds-stats-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 16px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+}
+
+.kds-stats-group {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.kds-stat-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.kds-stat-item .stat-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.kds-stat-item .stat-val {
+  font-size: 1.5rem;
+  font-family: var(--display);
+}
+
+.text-info { color: #2563eb; font-weight: 700; }
+
+.kds-controls-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.kds-sync-beacon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--wash);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+
+.kds-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
+  animation: pulse 1.8s infinite;
+}
+
+.poll-interval-tabs {
+  display: flex;
+  gap: 4px;
+  background: #e2ddd3;
+  padding: 2px;
+  border-radius: 999px;
+}
+
+.interval-btn {
+  border: 0;
+  background: transparent;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--muted);
+}
+.interval-btn.active {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.btn-simulate-ticket {
+  background: var(--tomato);
+  color: #fff;
+  border: 0;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.btn-simulate-ticket:hover { background: var(--tomato-dark); }
+
+/* Filter Bar */
+.kds-filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.filter-pill-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kds-filter-btn {
+  background: var(--wash);
+  border: 1px solid var(--line);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--muted);
+  transition: all 0.15s ease;
+}
+
+.kds-filter-btn.active {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+
+/* Large KDS Cards Grid */
+.kds-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.kds-ticket-card {
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.kds-ticket-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+.kds-ticket-card.ticket-new-arrival {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
+  animation: newArrivalGlow 1.2s infinite alternate;
+}
+
+@keyframes newArrivalGlow {
+  from { transform: scale(1); }
+  to { transform: scale(1.015); }
+}
+
+.kds-ticket-card.ticket-all-ready {
+  border-color: #86efac;
+  background: #fcfdfd;
+}
+
+.ticket-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px dashed var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+}
+
+.ticket-table-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-badge-large {
+  font-family: var(--display);
+  font-size: 1.8rem;
+  font-weight: 800;
+  background: var(--ink);
+  color: #fff;
+  padding: 4px 14px;
+  border-radius: 8px;
+}
+
+.order-type-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--wash);
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.ticket-timer-wrap {
+  text-align: right;
+}
+
+.elapsed-timer {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.urgency-normal { background: #dcfce7; color: #15803d; }
+.urgency-warn { background: #fef3c7; color: #b45309; }
+.urgency-rush { background: #fee2e2; color: #b91c1c; animation: pulse 1.2s infinite; }
+
+.ticket-id-tag {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.ticket-server-sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+/* Touch-Friendly Items List */
+.kds-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.kds-item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--wash);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.kds-item-row:hover {
+  transform: translateX(2px);
+  border-color: #cfc8bb;
+}
+
+.kds-item-row:active {
+  transform: scale(0.98);
+}
+
+.kds-item-row.status-queued {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.kds-item-row.status-cooking {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.kds-item-row.status-ready {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  opacity: 0.8;
+}
+
+.item-qty-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+}
+
+.item-qty {
+  font-family: var(--display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--ink);
+  min-width: 28px;
+}
+
+.item-name {
+  display: block;
+  font-size: 0.98rem;
+  line-height: 1.2;
+}
+
+.item-mod {
+  display: block;
+  font-size: 0.78rem;
+  color: #dc2626;
+  font-weight: 600;
+  margin-top: 3px;
+}
+
+.item-status-pill {
+  margin-left: 8px;
+}
+
+.status-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.status-label.queued { background: #fef08a; color: #854d0e; }
+.status-label.cooking { background: #dbeafe; color: #1d4ed8; }
+.status-label.ready { background: #bbf7d0; color: #166534; }
+
+/* Ticket Footer Bump Button */
+.ticket-footer {
+  margin-top: auto;
+}
+
+.btn-bump-ticket {
+  width: 100%;
+  background: var(--ink);
+  color: #fff;
+  border: 0;
+  padding: 12px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-bump-ticket:hover { background: #332d25; }
+
+.btn-bump-ticket.btn-bump-ready {
+  background: var(--basil);
+}
+.btn-bump-ticket.btn-bump-ready:hover {
+  background: #205036;
+}
+
+.empty-kds-state {
+  text-align: center;
+  padding: 60px 20px;
+  background: var(--paper);
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  max-width: 600px;
+  margin: 40px auto;
+}
+
+.empty-chef-icon { font-size: 3.5rem; display: block; margin-bottom: 12px; }
+.empty-kds-state h3 { font-size: 1.6rem; margin-bottom: 8px; }
+.empty-kds-state p { color: var(--muted); margin-bottom: 20px; }
