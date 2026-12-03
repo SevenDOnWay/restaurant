@@ -23,10 +23,10 @@ public class BackendApplication {
     public static void loadDotenv() {
         String userDir = System.getProperty("user.dir", ".");
         List<Path> candidatePaths = List.of(
-            Paths.get(".env"),
-            Paths.get("..", ".env"),
-            Paths.get(userDir, ".env"),
-            Paths.get(userDir, "..", ".env")
+                Paths.get(".env"),
+                Paths.get("..", ".env"),
+                Paths.get(userDir, ".env"),
+                Paths.get(userDir, "..", ".env")
         );
 
         for (Path path : candidatePaths) {
@@ -34,18 +34,18 @@ public class BackendApplication {
             if (Files.isRegularFile(abs)) {
                 try (var lines = Files.lines(abs)) {
                     lines.map(String::trim)
-                         .filter(line -> !line.isEmpty() && !line.startsWith("#") && line.contains("="))
-                         .forEach(line -> {
-                             int idx = line.indexOf('=');
-                             String key = line.substring(0, idx).trim();
-                             String val = line.substring(idx + 1).trim();
-                             if ((val.startsWith("\"") && val.endsWith("\"")) || (val.startsWith("'") && val.endsWith("'"))) {
-                                 val = val.substring(1, val.length() - 1);
-                             }
-                             if (System.getProperty(key) == null || System.getProperty(key).isBlank()) {
-                                 System.setProperty(key, val);
-                             }
-                         });
+                            .filter(line -> !line.isEmpty() && !line.startsWith("#") && line.contains("="))
+                            .forEach(line -> {
+                                int idx = line.indexOf('=');
+                                String key = line.substring(0, idx).trim();
+                                String val = line.substring(idx + 1).trim();
+                                if ((val.startsWith("\"") && val.endsWith("\"")) || (val.startsWith("'") && val.endsWith("'"))) {
+                                    val = val.substring(1, val.length() - 1);
+                                }
+                                if (System.getProperty(key) == null || System.getProperty(key).isBlank()) {
+                                    System.setProperty(key, val);
+                                }
+                            });
                     break;
                 } catch (Exception ignored) {
                 }
