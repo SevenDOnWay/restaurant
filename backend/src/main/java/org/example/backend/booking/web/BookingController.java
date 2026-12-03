@@ -27,8 +27,6 @@ public class BookingController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TableReservationResponse createTableReservation(
-            @Valid @RequestBody CreateTableReservationRequest request) {
-        return TableReservationResponse.from(bookingService.createTableReservation(request));
     }
 
     @PostMapping("/delivery")
@@ -37,5 +35,4 @@ public class BookingController {
             @Valid @RequestBody CreateDeliveryOrderRequest request) {
         return DeliveryOrderResponse.from(bookingService.createDeliveryOrder(request));
     }
-
 }

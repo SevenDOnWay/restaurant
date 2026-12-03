@@ -24,7 +24,6 @@ public record CreateTableReservationRequest(
 
         @NotNull(message = "Number of guests is required")
         @Min(value = 1, message = "At least 1 guest is required")
-        @Max(value = 20, message = "A reservation can have at most 20 guests")
         Integer guests,
 
         @NotBlank(message = "Seating area is required")

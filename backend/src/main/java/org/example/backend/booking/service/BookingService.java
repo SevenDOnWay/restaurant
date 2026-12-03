@@ -4,9 +4,7 @@ import org.example.backend.booking.dto.CreateDeliveryOrderRequest;
 import org.example.backend.booking.dto.CreateTableReservationRequest;
 import org.example.backend.booking.entity.DeliveryOrder;
 import org.example.backend.booking.entity.DeliveryOrderItem;
-import org.example.backend.booking.entity.TableReservation;
 import org.example.backend.booking.repository.DeliveryOrderRepository;
-import org.example.backend.booking.repository.TableReservationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,9 +27,6 @@ public class BookingService {
             LocalTime.of(19, 30), LocalTime.of(20, 0),
             LocalTime.of(20, 30)
     );
-    private static final Set<String> SEATING_AREAS = Set.of(
-            "Anywhere", "Indoor", "Outdoor", "Private room"
-    );
 
     private static final Map<String, MenuProduct> MENU = Map.of(
             "classic burger", new MenuProduct("Classic Burger", 59_000L),
@@ -44,38 +39,23 @@ public class BookingService {
             "iced lemon tea", new MenuProduct("Iced Lemon Tea", 25_000L)
     );
 
-    private final TableReservationRepository reservationRepository;
     private final DeliveryOrderRepository deliveryOrderRepository;
 
-    public BookingService(TableReservationRepository reservationRepository,
                           DeliveryOrderRepository deliveryOrderRepository) {
         this.reservationRepository = reservationRepository;
         this.deliveryOrderRepository = deliveryOrderRepository;
     }
 
     @Transactional
-    public TableReservation createTableReservation(CreateTableReservationRequest request) {
         LocalDateTime requestedDateTime = request.date().atTime(request.time());
-        LocalDateTime earliestAllowed = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMinutes(30);
         if (requestedDateTime.isBefore(earliestAllowed)) {
             throw new IllegalArgumentException("Please choose a time at least 30 minutes from now.");
         }
         if (!BOOKING_TIMES.contains(request.time())) {
             throw new IllegalArgumentException("The selected booking time is not available.");
         }
-        if (!SEATING_AREAS.contains(request.area().trim())) {
-            throw new IllegalArgumentException("The selected seating area is invalid.");
         }
 
-        TableReservation reservation = new TableReservation();
-        reservation.setCustomerName(blankToNull(request.customerName()));
-        reservation.setDate(request.date());
-        reservation.setTime(request.time());
-        reservation.setGuests(request.guests());
-        reservation.setArea(request.area().trim());
-        reservation.setPhone(blankToNull(request.phone()));
-        reservation.setNote(blankToNull(request.note()));
-        return reservationRepository.save(reservation);
     }
 
     @Transactional
@@ -101,7 +81,6 @@ public class BookingService {
 
             DeliveryOrderItem item = new DeliveryOrderItem();
             item.setProductName(product.name());
-            item.setQuantity(requestedItem.quantity());
             item.setUnitPrice(product.price());
             item.setLineTotal(lineTotal);
             order.addItem(item);
@@ -112,8 +91,6 @@ public class BookingService {
     }
 
     private String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private record MenuProduct(String name, long price) { }
 }
