@@ -1,6 +1,6 @@
 import type { PublicDish } from '../../services/menuService'
 import type { RestaurantTable, TableStatus, UnpaidOrder } from '../../services/mockData'
-import { STATUS_LABELS } from './FloorPlanGrid'
+import { STATUS_LABELS } from './tableStatus'
 
 export type CartLine = { dish: PublicDish; quantity: number }
 
