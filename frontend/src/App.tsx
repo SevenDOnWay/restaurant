@@ -3,11 +3,12 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth-context'
 import AuthModal from './components/AuthModal'
 import Navbar from './components/Navbar'
-import RoleGuard from './components/RoleGuard'
 import Booking from './pages/Booking'
+import Home from './pages/Home'
+import Menu from './pages/Menu'
 
 export default function App() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
   const [authOpen, setAuthOpen] = useState(false)
   const [reason, setReason] = useState('')
   const afterLogin = useRef<(() => void) | null>(null)
@@ -43,7 +44,7 @@ export default function App() {
 
   return (
     <>
-      <Navbar user={user} onLogin={() => openAuth()} onLogout={logout} />
+      <Navbar onLogin={() => openAuth()} />
       <main>
         <Routes>
           <Route path="/" element={<Home />} />

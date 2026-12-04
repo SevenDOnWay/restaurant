@@ -13,7 +13,8 @@ import '../styles/inventory.css'
 const emptyFilters = { keyword: '', role: '', active: '' }
 type Sort = { field: string; dir: 'asc' | 'desc' }
 type Pending =
-  | { kind: 'deactivate' | 'reactivate'; user: AdminUser }
+  | { kind: 'deactivate'; user: AdminUser }
+  | { kind: 'reactivate'; user: AdminUser }
   | { kind: 'role'; user: AdminUser; role: UserRole }
 
 export default function UserManagement() {
