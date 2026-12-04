@@ -9,7 +9,6 @@ type Props = {
   children: ReactNode
 }
 
-export default function RoleGuard({ role, exact = false, children }: Props) {
   const { user } = useAuth()
 
   if (!user) {
@@ -31,9 +30,6 @@ export default function RoleGuard({ role, exact = false, children }: Props) {
   const activeRole: UserRole = user.role || 'CUSTOMER'
 
   // ADMIN and MANAGER have full supervisor privileges across all staff screens
-  const isAuthorized = exact
-    ? activeRole === role
-    : activeRole === 'ADMIN' || activeRole === 'MANAGER' || activeRole === role
 
   if (isAuthorized) {
     return <>{children}</>

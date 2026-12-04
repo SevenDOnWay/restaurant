@@ -76,15 +76,15 @@ public class PosService {
             }
 
             return new TableDto(
-                    id,
-                    tableNumber,
-                    capacity,
-                    zone,
-                    status,
-                    currentGuests,
-                    seatedAt,
-                    currentOrderTotal,
-                    unpaidOrderId
+                id,
+                tableNumber,
+                capacity,
+                zone,
+                status,
+                currentGuests,
+                seatedAt,
+                currentOrderTotal,
+                unpaidOrderId
             );
         });
     }
@@ -99,9 +99,9 @@ public class PosService {
         };
 
         jdbcTemplate.update(
-                "UPDATE restaurant_tables SET status = ?, updated_at = NOW() WHERE id = ?",
-                dbStatus,
-                tableId
+            "UPDATE restaurant_tables SET status = ?, updated_at = NOW() WHERE id = ?",
+            dbStatus,
+            tableId
         );
         return getTables();
     }
@@ -144,15 +144,15 @@ public class PosService {
             }
 
             return new ReservationDto(
-                    id,
-                    contactName,
-                    phone,
-                    time != null ? time : "12:00",
-                    date != null ? date : "2026-11-08",
-                    partySize,
-                    zone,
-                    tableNumber,
-                    status
+                id,
+                contactName,
+                phone,
+                time != null ? time : "12:00",
+                date != null ? date : "2026-11-08",
+                partySize,
+                zone,
+                tableNumber,
+                status
             );
         });
     }
@@ -160,9 +160,9 @@ public class PosService {
     @Transactional
     public SeatReservationResponse seatReservation(Long resId, String tableNumber) {
         List<Long> tableIds = jdbcTemplate.query(
-                "SELECT id FROM restaurant_tables WHERE table_number = ? LIMIT 1",
-                (rs, rowNum) -> rs.getLong("id"),
-                tableNumber
+            "SELECT id FROM restaurant_tables WHERE table_number = ? LIMIT 1",
+            (rs, rowNum) -> rs.getLong("id"),
+            tableNumber
         );
 
         Long tableId = tableIds.isEmpty() ? null : tableIds.get(0);
@@ -220,20 +220,20 @@ public class PosService {
             """;
 
             List<OrderItemDto> items = jdbcTemplate.query(itemsSql, (rs, rowNum) -> new OrderItemDto(
-                    rs.getString("dish_name"),
-                    rs.getInt("quantity"),
-                    rs.getDouble("unit_price")
+                rs.getString("dish_name"),
+                rs.getInt("quantity"),
+                rs.getDouble("unit_price")
             ), orderId);
 
             results.add(new UnpaidOrderDto(
-                    String.valueOf(orderId),
-                    tableNumber,
-                    openedAt != null ? openedAt : "12:00",
-                    items,
-                    subtotal,
-                    tax,
-                    total,
-                    waiterName
+                String.valueOf(orderId),
+                tableNumber,
+                openedAt != null ? openedAt : "12:00",
+                items,
+                subtotal,
+                tax,
+                total,
+                waiterName
             ));
         }
 
@@ -243,8 +243,8 @@ public class PosService {
     @Transactional
     public PayOrderResponse payOrder(Long orderId, String method) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT id, total_amount, table_id FROM orders WHERE id = ?",
-                orderId
+            "SELECT id, total_amount, table_id FROM orders WHERE id = ?",
+            orderId
         );
 
         if (!rows.isEmpty()) {
@@ -261,29 +261,29 @@ public class PosService {
                     change_amount, status, paid_at, created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, 0, 'COMPLETED', NOW(), NOW(), NOW())
             """,
-                    paymentCode,
-                    orderId,
-                    paymentMethod,
-                    total != null ? total : BigDecimal.ZERO,
-                    total != null ? total : BigDecimal.ZERO
+                paymentCode,
+                orderId,
+                paymentMethod,
+                total != null ? total : BigDecimal.ZERO,
+                total != null ? total : BigDecimal.ZERO
             );
 
             jdbcTemplate.update(
-                    "UPDATE orders SET payment_status = 'PAID', status = 'COMPLETED', completed_at = NOW(), updated_at = NOW() WHERE id = ?",
-                    orderId
+                "UPDATE orders SET payment_status = 'PAID', status = 'COMPLETED', completed_at = NOW(), updated_at = NOW() WHERE id = ?",
+                orderId
             );
 
             if (tableId != null) {
                 Integer remainingUnpaid = jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM orders WHERE table_id = ? AND payment_status = 'UNPAID' AND id != ? AND status NOT IN ('CANCELLED', 'COMPLETED')",
-                        Integer.class,
-                        tableId,
-                        orderId
+                    "SELECT COUNT(*) FROM orders WHERE table_id = ? AND payment_status = 'UNPAID' AND id != ? AND status NOT IN ('CANCELLED', 'COMPLETED')",
+                    Integer.class,
+                    tableId,
+                    orderId
                 );
                 if (remainingUnpaid == null || remainingUnpaid == 0) {
                     jdbcTemplate.update(
-                            "UPDATE restaurant_tables SET status = 'AVAILABLE', updated_at = NOW() WHERE id = ?",
-                            tableId
+                        "UPDATE restaurant_tables SET status = 'AVAILABLE', updated_at = NOW() WHERE id = ?",
+                        tableId
                     );
                 }
             }

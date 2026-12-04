@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
 public record MenuItemResponse(Long id, String sku, String name, String description, Long categoryId, String categoryName,
-                               BigDecimal price, BigDecimal costPrice, int preparationTimeMinutes, Integer calories, boolean vegetarian,
-                               short spiceLevel, boolean available, String imageUrl, OffsetDateTime updatedAt) {
+        BigDecimal price, BigDecimal costPrice, int preparationTimeMinutes, Integer calories, boolean vegetarian,
+        short spiceLevel, boolean available, String imageUrl, OffsetDateTime updatedAt) {
 
     static MenuItemResponse from(MenuItem m) {
         return new MenuItemResponse(m.getId(), m.getSku(), m.getName(), m.getDescription(),

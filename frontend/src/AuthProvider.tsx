@@ -5,7 +5,12 @@ import { api } from './api'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(() => {
     const raw = localStorage.getItem('user')
-    return raw ? JSON.parse(raw) : null
+    if (!raw) return null
+    try {
+      return JSON.parse(raw)
+    } catch {
+      return null
+    }
   })
 
   const login = (token: string, u: User, refreshToken?: string) => {
@@ -42,5 +47,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('auth:logout', onAuthLogout)
   }, [])
 
-  return <AuthContext value={{ user, login, logout }}>{children}</AuthContext>
+  return (
+    <AuthContext value={{ user, login, logout }}>
+      {children}
+    </AuthContext>
+  )
 }

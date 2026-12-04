@@ -121,8 +121,8 @@ public class DashboardService {
             String rawImage = rs.getString("image_url");
 
             String formattedPrice = priceVal != null
-                    ? String.format("%,d₫", priceVal.longValue())
-                    : "45,000₫";
+                ? String.format("%,d₫", priceVal.longValue())
+                : "45,000₫";
 
             int fiveStarPercent;
             List<String> tags = new ArrayList<>();
@@ -144,15 +144,15 @@ public class DashboardService {
             String image = resolveImage(dishName, category, rawImage);
 
             return new MenuItemRatingDto(
-                    menuItemId,
-                    dishName,
-                    category,
-                    image,
-                    formattedPrice,
-                    avgRating,
-                    totalReviews,
-                    fiveStarPercent,
-                    tags
+                menuItemId,
+                dishName,
+                category,
+                image,
+                formattedPrice,
+                avgRating,
+                totalReviews,
+                fiveStarPercent,
+                tags
             );
         });
     }

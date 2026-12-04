@@ -1,6 +1,7 @@
 import { useState, useEffect, type FormEvent } from 'react'
-import { api } from '../api'
+import { ApiError, api, getErrorMessage } from '../api'
 import { useAuth } from '../auth-context'
+import '../styles/booking.css'
 
 type Props = { openAuth: (reason: string, after?: () => void) => void }
 
@@ -68,6 +69,7 @@ export default function Booking({ openAuth }: Props) {
   })
   const [result, setResult] = useState<BookingResult | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
 
@@ -84,6 +86,11 @@ export default function Booking({ openAuth }: Props) {
   function update(patch: Partial<BookingForm>) {
     setDone(false)
     setMsg(null)
+    setFieldErrors(prev => {
+      const next = { ...prev }
+      for (const k of Object.keys(patch)) delete next[k]
+      return next
+    })
     setForm(f => ({ ...f, ...patch }))
   }
 
@@ -95,6 +102,7 @@ export default function Booking({ openAuth }: Props) {
     setDone(false)
     setResult(null)
     setMsg(null)
+    setFieldErrors({})
     setForm({
       customerName: user?.name || '',
       date: today,
@@ -109,6 +117,7 @@ export default function Booking({ openAuth }: Props) {
   async function submit(data: BookingForm) {
     setLoading(true)
     setMsg(null)
+    setFieldErrors({})
 
     const cleanedPhone = data.phone.trim().replaceAll(/[\s\-()]/g, '')
     if (!cleanedPhone || !/^\+?[0-9]{9,14}$/.test(cleanedPhone)) {
@@ -137,7 +146,10 @@ export default function Booking({ openAuth }: Props) {
         text: `Table booked successfully! Confirmation code: ${res.reservationCode}`,
       })
     } catch (err) {
-      setMsg({ ok: false, text: (err as Error).message })
+      if (err instanceof ApiError) {
+        setFieldErrors(err.fieldErrors)
+      }
+      setMsg({ ok: false, text: getErrorMessage(err, 'Could not complete booking') })
     } finally {
       setLoading(false)
     }
@@ -225,6 +237,7 @@ export default function Booking({ openAuth }: Props) {
                 onChange={e => e.target.value && setDate(e.target.value)}
               />
             </label>
+            {fieldErrors.date && <p className="field-error" role="alert">{fieldErrors.date}</p>}
           </fieldset>
 
           <fieldset className="field">
@@ -232,6 +245,7 @@ export default function Booking({ openAuth }: Props) {
             {slotGroup('Lunch', LUNCH)}
             {slotGroup('Dinner', DINNER)}
             {form.date === today && <p className="hint">Past times are greyed out.</p>}
+            {fieldErrors.time && <p className="field-error" role="alert">{fieldErrors.time}</p>}
           </fieldset>
 
           <fieldset className="field">
@@ -256,6 +270,7 @@ export default function Booking({ openAuth }: Props) {
               </button>
             </div>
             {form.guests > 10 && <p className="hint">For groups over 10 we may call to confirm.</p>}
+            {fieldErrors.guests && <p className="field-error" role="alert">{fieldErrors.guests}</p>}
           </fieldset>
 
           <fieldset className="field">
@@ -284,6 +299,7 @@ export default function Booking({ openAuth }: Props) {
                 </label>
               ))}
             </div>
+            {fieldErrors.area && <p className="field-error" role="alert">{fieldErrors.area}</p>}
           </fieldset>
 
           <div className="form-row">
@@ -297,6 +313,7 @@ export default function Booking({ openAuth }: Props) {
                 value={form.customerName}
                 onChange={e => update({ customerName: e.target.value })}
               />
+              {fieldErrors.customerName && <p className="field-error" role="alert">{fieldErrors.customerName}</p>}
             </div>
             <div className="field">
               <label htmlFor="phone">Phone number</label>
@@ -309,6 +326,7 @@ export default function Booking({ openAuth }: Props) {
                 value={form.phone}
                 onChange={e => update({ phone: e.target.value })}
               />
+              {fieldErrors.phone && <p className="field-error" role="alert">{fieldErrors.phone}</p>}
             </div>
           </div>
 
@@ -320,6 +338,7 @@ export default function Booking({ openAuth }: Props) {
               value={form.note}
               onChange={e => update({ note: e.target.value })}
             />
+            {fieldErrors.note && <p className="field-error" role="alert">{fieldErrors.note}</p>}
           </div>
 
           {msg && <p className={`notice ${msg.ok ? 'ok' : 'error'}`} role="alert">{msg.text}</p>}

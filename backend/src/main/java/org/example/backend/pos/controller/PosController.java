@@ -24,8 +24,8 @@ public class PosController {
 
     @PatchMapping("/tables/{id}/status")
     public List<TableDto> updateTableStatus(
-            @PathVariable Long id,
-            @RequestBody TableStatusRequest request
+        @PathVariable Long id,
+        @RequestBody TableStatusRequest request
     ) {
         return posService.updateTableStatus(id, request.status());
     }
@@ -37,8 +37,8 @@ public class PosController {
 
     @PostMapping("/reservations/{id}/seat")
     public SeatReservationResponse seatReservation(
-            @PathVariable Long id,
-            @RequestBody SeatReservationRequest request
+        @PathVariable Long id,
+        @RequestBody SeatReservationRequest request
     ) {
         return posService.seatReservation(id, request.tableNumber());
     }
@@ -50,8 +50,8 @@ public class PosController {
 
     @PostMapping("/orders/{id}/pay")
     public PayOrderResponse payOrder(
-            @PathVariable Long id,
-            @RequestBody PaymentRequest request
+        @PathVariable Long id,
+        @RequestBody PaymentRequest request
     ) {
         return posService.payOrder(id, request.paymentMethod());
     }

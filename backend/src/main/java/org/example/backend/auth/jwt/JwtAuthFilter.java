@@ -30,7 +30,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 				Object role = claims.getClaim("role");
 				var auth = new UsernamePasswordAuthenticationToken(
 						claims.getSubject(), null,
-						List.of(new SimpleGrantedAuthority("ROLE_" + (role == null ? "USER" : role))));
+						List.of(new SimpleGrantedAuthority("ROLE_" + (role == null ? "CUSTOMER" : role))));
 				SecurityContextHolder.getContext().setAuthentication(auth);
 			});
 		}

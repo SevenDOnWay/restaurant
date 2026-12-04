@@ -6,7 +6,6 @@ import org.example.backend.auth.jwt.JwtAuthFilter;
 import org.example.backend.auth.jwt.JwtService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -18,6 +17,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -91,20 +91,8 @@ public class SecurityConfig {
 						.requestMatchers("/api/auth/**").permitAll()
 						// Allow public booking endpoints
 						.requestMatchers("/api/bookings/**").permitAll()
-
-						// Public menu; managing dishes is for ADMIN and MANAGER
-						.requestMatchers(HttpMethod.GET, "/api/menu").permitAll()
-						.requestMatchers("/api/menu-items/**", "/api/categories").hasAnyRole("ADMIN", "MANAGER")
-
-						// User administration is ADMIN only
-						.requestMatchers("/api/admin/**").hasRole("ADMIN")
-
-						// Role-Based Access Control for Staff Modules
-						.requestMatchers("/api/dashboard/**", "/api/inventory/**", "/api/ingredients/**").hasAnyRole("ADMIN", "MANAGER")
-						.requestMatchers("/api/pos/**").hasAnyRole("CASHIER", "MANAGER", "ADMIN")
-						.requestMatchers("/api/kitchen/**").hasAnyRole("COOK", "MANAGER", "ADMIN")
-
-						// Everything else under /api requires valid authentication
+						.requestMatchers("/api/dashboard/**").permitAll()
+						// everything else under /api needs a valid access token
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().permitAll()
 				)

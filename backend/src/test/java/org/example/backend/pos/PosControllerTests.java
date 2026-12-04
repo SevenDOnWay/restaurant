@@ -26,7 +26,7 @@ public class PosControllerTests {
         List<TableDto> tables = posController.getTables();
         assertNotNull(tables);
         assertFalse(tables.isEmpty(), "Tables list should not be empty");
-
+        
         TableDto t = tables.get(0);
         assertNotNull(t.id());
         assertNotNull(t.tableNumber());

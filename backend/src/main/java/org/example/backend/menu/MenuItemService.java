@@ -37,7 +37,7 @@ public class MenuItemService {
 
     @Transactional(readOnly = true)
     public PageResponse<MenuItemResponse> search(String keyword, Long categoryId, BigDecimal minPrice, BigDecimal maxPrice,
-                                                 Boolean available, Boolean vegetarian, Boolean spicy, int page, int size, List<String> sort) {
+            Boolean available, Boolean vegetarian, Boolean spicy, int page, int size, List<String> sort) {
         if (page < 0 || !PAGE_SIZES.contains(size)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page size must be 10, 20, 50 or 100");
         }
