@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 import { useAuth, type UserRole } from '../auth-context'
 import ConfirmDialog from '../components/ConfirmDialog'
 import StaffForm from '../components/admin/StaffForm'
-import { formatDate } from '../components/inventory/format'
 import type { Page } from '../services/menuService'
 import {
   ALL_ROLES, changeUserRole, deactivateUser, reactivateUser, searchUsers, type AdminUser,
 } from '../services/userAdminService'
 import '../styles/inventory.css'
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 
 const emptyFilters = { keyword: '', role: '', active: '' }
 type Sort = { field: string; dir: 'asc' | 'desc' }
