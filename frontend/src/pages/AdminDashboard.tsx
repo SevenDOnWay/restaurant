@@ -75,9 +75,9 @@ export default function AdminDashboard() {
           <Link to="/inventory" className="secondary-button">
             Stock Inventory
           </Link>
-          <button 
-            type="button" 
-            className="refresh-btn" 
+          <button
+            type="button"
+            className="refresh-btn"
             onClick={refreshAll}
             disabled={isRefreshing}
           >
@@ -99,9 +99,9 @@ export default function AdminDashboard() {
           <p className="dash-error-help">
             The frontend could not retrieve live metrics from <code>/api/dashboard/*</code>. Please make sure the Spring Boot server is started on <code>http://localhost:8080</code> and connected to the database.
           </p>
-          <button 
-            type="button" 
-            className="primary-button" 
+          <button
+            type="button"
+            className="primary-button"
             onClick={refreshAll}
             disabled={isRefreshing}
           >

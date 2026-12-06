@@ -1,90 +1,61 @@
+
 package org.example.backend.inventory.service;
 
 import org.example.backend.inventory.dto.InventoryItemDto;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.example.backend.inventory.dto.IngredientResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * Keeps the older /api/inventory/items endpoints
+ * (used by the dashboard low-stock widget) working.
+ * All real logic now lives in IngredientService.
+ */
 @Service
 public class InventoryService {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final IngredientService ingredientService;
 
-    public InventoryService(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public InventoryService(IngredientService ingredientService) {
+        this.ingredientService = ingredientService;
     }
 
+    @Transactional(readOnly = true)
     public List<InventoryItemDto> getAllItems() {
-        String sql = """
-            SELECT 
-                i.id,
-                i.name AS item_name,
-                i.unit,
-                i.stock_quantity,
-                i.reorder_level,
-                COALESCE(s.name, 'Direct Supplier') AS supplier,
-                COALESCE(TO_CHAR(i.last_restocked_at, 'YYYY-MM-DD'), TO_CHAR(NOW(), 'YYYY-MM-DD')) AS last_restocked
-            FROM ingredients i
-            LEFT JOIN suppliers s ON i.supplier_id = s.id
-            WHERE i.deleted_at IS NULL
-            ORDER BY i.id ASC
-        """;
-
-        return jdbcTemplate.query(sql, (rs, rowNum) -> {
-            String id = String.valueOf(rs.getLong("id"));
-            String itemName = rs.getString("item_name");
-            String unit = rs.getString("unit");
-            double stockQuantity = rs.getDouble("stock_quantity");
-            double reorderLevel = rs.getDouble("reorder_level");
-            String supplier = rs.getString("supplier");
-            String lastRestocked = rs.getString("last_restocked");
-            String category = deriveCategory(itemName, unit);
-
-            return new InventoryItemDto(
-                id,
-                itemName,
-                category,
-                stockQuantity,
-                reorderLevel,
-                unit,
-                supplier,
-                lastRestocked
-            );
-        });
+        return ingredientService.listAll()
+                .stream()
+                .map(this::toInventoryItemDto)
+                .toList();
     }
 
     @Transactional
     public List<InventoryItemDto> restockItem(Long id, double amount) {
-        if (amount > 0) {
-            String sql = """
-                UPDATE ingredients 
-                SET stock_quantity = stock_quantity + ?, 
-                    last_restocked_at = NOW(), 
-                    updated_at = NOW() 
-                WHERE id = ?
-            """;
-            jdbcTemplate.update(sql, amount, id);
+        if (!Double.isFinite(amount) || amount <= 0) {
+            throw new IllegalArgumentException(
+                    "Restock amount must be greater than 0"
+            );
         }
+
+        ingredientService.restock(id, BigDecimal.valueOf(amount));
+
         return getAllItems();
     }
 
-    private String deriveCategory(String itemName, String unit) {
-        String lower = itemName.toLowerCase();
-        if (lower.contains("beef") || lower.contains("pork") || lower.contains("chicken") || lower.contains("thịt") || lower.contains("bò")) {
-            return "Meat & Poultry";
-        } else if (lower.contains("shrimp") || lower.contains("salmon") || lower.contains("fish") || lower.contains("tôm") || lower.contains("cá")) {
-            return "Seafood";
-        } else if (lower.contains("noodle") || lower.contains("rice") || lower.contains("bánh") || lower.contains("cơm") || lower.contains("gạo")) {
-            return "Grains & Dry Goods";
-        } else if (lower.contains("herb") || lower.contains("vegetable") || lower.contains("salad") || lower.contains("rau") || lower.contains("hành")) {
-            return "Fresh Produce";
-        } else if (lower.contains("sauce") || lower.contains("oil") || lower.contains("vinegar") || lower.contains("nước mắm") || lower.contains("tiêu")) {
-            return "Oils & Seasonings";
-        } else if (lower.contains("coffee") || lower.contains("milk") || lower.contains("tea") || lower.contains("cà phê") || lower.contains("sữa") || lower.contains("sugarcane") || lower.contains("mía")) {
-            return "Beverages & Dairy";
-        }
-        return "Pantry Essentials";
+    private InventoryItemDto toInventoryItemDto(IngredientResponse item) {
+        return new InventoryItemDto(
+                String.valueOf(item.id()),
+                item.name(),
+                item.category(),
+                item.stockQuantity().doubleValue(),
+                item.reorderLevel().doubleValue(),
+                item.unit(),
+                item.supplierName(),
+                item.lastRestockedAt() == null
+                        ? null
+                        : item.lastRestockedAt().toString()
+        );
     }
 }

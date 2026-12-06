@@ -4,12 +4,13 @@ import type { UnpaidOrder, PaymentMethod } from '../../types/restaurant'
 type Props = {
   order: UnpaidOrder | null
   onClose: () => void
-  onConfirmPayment: (orderId: string, method: PaymentMethod) => void
+  /** Resolves to false when the server rejects the payment. */
+  onConfirmPayment: (orderId: string, method: PaymentMethod, amountReceived: number) => Promise<boolean>
 }
 
 export default function PaymentModal({ order, onClose, onConfirmPayment }: Props) {
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('CASH')
-  const [cashTendered, setCashTendered] = useState<number>(0)
+  const [cashTendered, setCashTendered] = useState<number>(order?.total ?? 0)
   const [isProcessing, setIsProcessing] = useState(false)
   const [receiptSuccess, setReceiptSuccess] = useState(false)
 
@@ -25,16 +26,12 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
     500000,
   ].filter((v, i, arr) => v >= order.total && arr.indexOf(v) === i)
 
-  const handlePay = () => {
+  const handlePay = async () => {
     setIsProcessing(true)
-    setTimeout(() => {
-      setIsProcessing(false)
-      setReceiptSuccess(true)
-      setTimeout(() => {
-        onConfirmPayment(order.orderId, selectedMethod)
-        onClose()
-      }, 1200)
-    }, 600)
+    const received = selectedMethod === 'CASH' ? cashTendered : order.total
+    const paid = await onConfirmPayment(order.orderId, selectedMethod, received)
+    setIsProcessing(false)
+    if (paid) setReceiptSuccess(true)
   }
 
   return (
@@ -59,7 +56,8 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
             {selectedMethod === 'CASH' && cashTendered > order.total && (
               <div className="change-alert">Change Returned: {changeDue.toLocaleString('vi-VN')}₫</div>
             )}
-            <small>Table {order.tableNumber} is now marked Available.</small>
+            <small>Order #{order.orderId} is closed.</small>
+            <button type="button" className="btn-confirm-pay" onClick={onClose}>Done</button>
           </div>
         ) : (
           <div className="payment-modal-body">
@@ -110,6 +108,14 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
                     </button>
                   ))}
                 </div>
+                <input
+                  className="cash-input"
+                  type="number"
+                  min="0"
+                  aria-label="Cash received"
+                  value={cashTendered}
+                  onChange={e => setCashTendered(Number(e.target.value))}
+                />
                 <div className="change-preview-row">
                   <span>Change to return:</span>
                   <strong className={changeDue >= 0 ? 'text-basil' : 'text-danger'}>

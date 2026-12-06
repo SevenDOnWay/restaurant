@@ -149,4 +149,23 @@ class SecurityAuthorizationTests {
                         .header("Authorization", "Bearer " + managerToken))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void testAdminUsersSecurity() throws Exception {
+        // 1. Unauthenticated -> 401
+        mockMvc.perform(get("/api/admin/users"))
+                .andExpect(status().isUnauthorized());
+
+        // 2. Customer and Manager -> 403 (ADMIN only)
+        for (String role : new String[] {"CUSTOMER", "MANAGER"}) {
+            mockMvc.perform(get("/api/admin/users")
+                            .header("Authorization", "Bearer " + createToken(role + "@test.com", role)))
+                    .andExpect(status().isForbidden());
+        }
+
+        // 3. Admin -> 200
+        mockMvc.perform(get("/api/admin/users")
+                        .header("Authorization", "Bearer " + createToken("admin@test.com", "ADMIN")))
+                .andExpect(status().isOk());
+    }
 }

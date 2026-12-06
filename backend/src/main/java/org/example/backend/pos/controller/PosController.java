@@ -2,6 +2,9 @@ package org.example.backend.pos.controller;
 
 import org.example.backend.pos.dto.*;
 import org.example.backend.pos.service.PosService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -48,11 +51,20 @@ public class PosController {
         return posService.getUnpaidOrders();
     }
 
+    @PostMapping("/orders")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TableOrderResponse createOrder(
+        @Valid @RequestBody CreateOrderRequest request,
+        Authentication authentication
+    ) {
+        return posService.createOrder(request, authentication.getName());
+    }
+
     @PostMapping("/orders/{id}/pay")
     public PayOrderResponse payOrder(
         @PathVariable Long id,
         @RequestBody PaymentRequest request
     ) {
-        return posService.payOrder(id, request.paymentMethod());
+        return posService.payOrder(id, request.paymentMethod(), request.amountReceived());
     }
 }

@@ -97,6 +97,19 @@ export default function Navbar({ onLogin }: Props) {
                           </div>
                         </NavLink>
 
+                        {currentRole === 'ADMIN' && (
+                          <NavLink
+                            to="/admin/users"
+                            className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}
+                            onClick={() => setStaffMenuOpen(false)}
+                          >
+                            <div>
+                              <strong>User Management</strong>
+                              <small>Staff accounts, roles, deactivate users</small>
+                            </div>
+                          </NavLink>
+                        )}
+
                         <NavLink
                           to="/menu-management"
                           className={({ isActive }) => `staff-dropdown-link ${isActive ? 'active' : ''}`}

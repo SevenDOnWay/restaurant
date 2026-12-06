@@ -1,33 +1,49 @@
+
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth-context'
+
 import AuthModal from './components/AuthModal'
 import Navbar from './components/Navbar'
 import RoleGuard from './components/RoleGuard'
+
 import Booking from './pages/Booking'
 import Cart from './pages/Cart'
 import Home from './pages/Home'
 import Menu from './pages/Menu'
-import MenuManagement from './pages/MenuManagement'
-import AdminDashboard from './pages/AdminDashboard'
+import UserManagement from './pages/UserManagement'
 import CashierPOS from './pages/CashierPOS'
-import KitchenKDS from './pages/KitchenKDS'
+
+import AdminDashboard from './pages/AdminDashboard'
 import InventoryManagement from './pages/InventoryManagement'
+import MenuManagement from './pages/MenuManagement'
+import KitchenKDS from './pages/KitchenKDS'
 
 export default function App() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
+
   const [authOpen, setAuthOpen] = useState(false)
   const [reason, setReason] = useState('')
+
   const afterLogin = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
+
     if (params.get('login') === '1' && !user) {
       setReason('Please log in to continue.')
       setAuthOpen(true)
+
       params.delete('login')
       const qs = params.toString()
-      window.history.replaceState({}, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash)
+
+      window.history.replaceState(
+        {},
+        '',
+        window.location.pathname +
+          (qs ? `?${qs}` : '') +
+          window.location.hash
+      )
     }
   }, [user])
 
@@ -51,13 +67,18 @@ export default function App() {
 
   return (
     <>
-      <Navbar user={user} onLogin={() => openAuth()} onLogout={logout} />
+      <Navbar onLogin={() => openAuth()} />
+
       <main>
         <Routes>
+          {/* Public pages */}
           <Route path="/" element={<Home />} />
+
           <Route path="/menu" element={<Menu />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/booking" element={<Booking openAuth={openAuth} />} />
+
+          {/* Admin Dashboard: ADMIN and MANAGER */}
           <Route
             path="/admin"
             element={
@@ -66,22 +87,18 @@ export default function App() {
               </RoleGuard>
             }
           />
+
+          {/* User Management: ADMIN only */}
           <Route
-            path="/inventory"
+            path="/admin/users"
             element={
-              <RoleGuard role="ADMIN">
-                <InventoryManagement />
+              <RoleGuard role="ADMIN" exact>
+                <UserManagement />
               </RoleGuard>
             }
           />
-          <Route
-            path="/menu-management"
-            element={
-              <RoleGuard role="ADMIN">
-                <MenuManagement />
-              </RoleGuard>
-            }
-          />
+
+          {/* Cashier POS: ADMIN, MANAGER, CASHIER */}
           <Route
             path="/pos"
             element={
@@ -90,6 +107,28 @@ export default function App() {
               </RoleGuard>
             }
           />
+
+          {/* Stock Inventory: ADMIN and MANAGER */}
+          <Route
+            path="/inventory"
+            element={
+              <RoleGuard role="MANAGER">
+                <InventoryManagement />
+              </RoleGuard>
+            }
+          />
+
+          {/* Menu Management: ADMIN and MANAGER */}
+          <Route
+            path="/menu-management"
+            element={
+              <RoleGuard role="MANAGER">
+                <MenuManagement />
+              </RoleGuard>
+            }
+          />
+
+          {/* Kitchen Display: ADMIN, MANAGER and COOK */}
           <Route
             path="/kitchen"
             element={
@@ -98,10 +137,21 @@ export default function App() {
               </RoleGuard>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+
+          {/* Unknown routes */}
+          <Route
+            path="*"
+            element={<Navigate to="/" replace />}
+          />
         </Routes>
       </main>
-      <AuthModal open={authOpen} reason={reason} onClose={closeAuth} onSuccess={onLoggedIn} />
+
+      <AuthModal
+        open={authOpen}
+        reason={reason}
+        onClose={closeAuth}
+        onSuccess={onLoggedIn}
+      />
     </>
   )
 }

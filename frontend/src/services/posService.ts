@@ -45,15 +45,30 @@ export async function getUnpaidOrders(): Promise<UnpaidOrder[]> {
   return await api<UnpaidOrder[]>('/pos/orders/unpaid')
 }
 
+export async function createOrder(
+  tableId: string,
+  guestCount: number,
+  items: Array<{ menuItemId: number; quantity: number }>,
+): Promise<{ orderId: string; tables: RestaurantTable[]; unpaidOrders: UnpaidOrder[] }> {
+  return await api<{ orderId: string; tables: RestaurantTable[]; unpaidOrders: UnpaidOrder[] }>(
+    '/pos/orders',
+    {
+      method: 'POST',
+      body: JSON.stringify({ tableId: Number(tableId), guestCount, items }),
+    },
+  )
+}
+
 export async function payOrder(
   orderId: string,
   paymentMethod: PaymentMethod,
+  amountReceived?: number,
 ): Promise<{ unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] }> {
   return await api<{ unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] }>(
     `/pos/orders/${orderId}/pay`,
     {
       method: 'POST',
-      body: JSON.stringify({ paymentMethod }),
+      body: JSON.stringify({ paymentMethod, amountReceived }),
     },
   )
 }

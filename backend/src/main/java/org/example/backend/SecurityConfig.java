@@ -3,6 +3,9 @@ package org.example.backend;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.List;
+
 import org.example.backend.auth.jwt.JwtAuthFilter;
 import org.example.backend.auth.jwt.JwtService;
 import org.springframework.context.annotation.Bean;
@@ -19,14 +22,16 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.util.List;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletResponse;
+import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 @EnableWebSecurity
@@ -86,7 +91,7 @@ public class SecurityConfig {
 						})
 				)
 				.authorizeHttpRequests(auth -> auth
-						// Allow async SSE completion dispatches after initial JWT auth passes
+						// Lets the kitchen event stream finish; the first request was already checked
 						.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
 						// React static files
 						.requestMatchers("/", "/index.html", "/assets/**", "/*.svg", "/favicon.ico").permitAll()
@@ -101,9 +106,11 @@ public class SecurityConfig {
 
 						// Shopping Cart for Customers
 						.requestMatchers("/api/cart/**").hasRole("CUSTOMER")
+						// User administration is ADMIN only
+						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 
 						// Role-Based Access Control for Staff Modules
-						.requestMatchers("/api/dashboard/**", "/api/inventory/**").hasAnyRole("ADMIN", "MANAGER")
+						.requestMatchers("/api/dashboard/**", "/api/inventory/**", "/api/ingredients/**").hasAnyRole("ADMIN", "MANAGER")
 						.requestMatchers("/api/pos/**").hasAnyRole("CASHIER", "MANAGER", "ADMIN")
 						.requestMatchers("/api/kitchen/**").hasAnyRole("COOK", "MANAGER", "ADMIN")
 

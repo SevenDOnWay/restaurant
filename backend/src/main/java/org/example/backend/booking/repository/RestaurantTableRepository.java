@@ -1,5 +1,6 @@
 package org.example.backend.booking.repository;
 
+import org.example.backend.booking.entity.BookingStatus;
 import org.example.backend.booking.entity.RestaurantTable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -28,16 +29,24 @@ public interface RestaurantTableRepository extends JpaRepository<RestaurantTable
           AND t.id NOT IN (
               SELECT rt.tableId FROM ReservationTable rt
               JOIN Reservation r ON rt.reservationId = r.id
-              WHERE r.status NOT IN (org.example.backend.booking.entity.BookingStatus.CANCELLED, org.example.backend.booking.entity.BookingStatus.NO_SHOW)
+              WHERE r.status NOT IN :excludedStatuses
                 AND r.startTime < :endTime
                 AND r.endTime > :startTime
           )
         ORDER BY t.capacity ASC, t.tableNumber ASC
     """)
-    List<RestaurantTable> findAvailableTables(
+    List<RestaurantTable> findAvailableTablesExcluding(
             @Param("zone") String zone,
             @Param("capacity") Integer capacity,
             @Param("startTime") OffsetDateTime startTime,
-            @Param("endTime") OffsetDateTime endTime
+            @Param("endTime") OffsetDateTime endTime,
+            @Param("excludedStatuses") List<BookingStatus> excludedStatuses
     );
+
+    /** Tables free for the whole slot: a cancelled or no-show reservation does not block a table. */
+    default List<RestaurantTable> findAvailableTables(
+            String zone, Integer capacity, OffsetDateTime startTime, OffsetDateTime endTime) {
+        return findAvailableTablesExcluding(zone, capacity, startTime, endTime,
+                List.of(BookingStatus.CANCELLED, BookingStatus.NO_SHOW));
+    }
 }
