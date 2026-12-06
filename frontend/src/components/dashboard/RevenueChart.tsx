@@ -8,6 +8,9 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts'
+
+import type { TooltipContentProps } from 'recharts'
+
 import type { DailyRevenueRecord, PaymentMethod } from '../../services/mockData'
 
 type Props = {
@@ -147,9 +150,9 @@ export default function RevenueChart({ data }: Props) {
               tick={{ fill: '#6b645b', fontSize: 12, fontWeight: 500 }}
             />
             <Tooltip
-              content={({ active, payload, label }) => {
+              content={({ active, payload, label }: TooltipContentProps) => {
                 if (!active || !payload || !payload.length) return null
-                const total = payload.reduce((sum, p) => sum + (Number(p.value) || 0), 0)
+                const total = payload.reduce((sum: number, p) => sum + (Number(p.value) || 0), 0)
 
                 return (
                   <div className="chart-custom-tooltip">

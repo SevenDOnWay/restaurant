@@ -19,6 +19,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -100,8 +101,11 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/menu").permitAll()
 						.requestMatchers("/api/menu-items/**", "/api/categories").hasAnyRole("ADMIN", "MANAGER")
 
+						// User administration is ADMIN only
+						.requestMatchers("/api/admin/**").hasRole("ADMIN")
+
 						// Role-Based Access Control for Staff Modules
-						.requestMatchers("/api/dashboard/**", "/api/inventory/**").hasAnyRole("ADMIN", "MANAGER")
+						.requestMatchers("/api/dashboard/**", "/api/inventory/**", "/api/ingredients/**").hasAnyRole("ADMIN", "MANAGER")
 						.requestMatchers("/api/pos/**").hasAnyRole("CASHIER", "MANAGER", "ADMIN")
 						.requestMatchers("/api/kitchen/**").hasAnyRole("COOK", "MANAGER", "ADMIN")
 

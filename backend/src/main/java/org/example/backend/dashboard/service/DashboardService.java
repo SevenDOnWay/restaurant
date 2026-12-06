@@ -120,8 +120,8 @@ public class DashboardService {
             BigDecimal priceVal = rs.getBigDecimal("price");
             String rawImage = rs.getString("image_url");
 
-            String formattedPrice = priceVal != null 
-                ? String.format("%,d₫", priceVal.longValue()) 
+            String formattedPrice = priceVal != null
+                ? String.format("%,d₫", priceVal.longValue())
                 : "45,000₫";
 
             int fiveStarPercent;

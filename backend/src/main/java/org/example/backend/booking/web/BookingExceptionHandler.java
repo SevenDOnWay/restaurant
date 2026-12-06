@@ -6,7 +6,6 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -34,23 +33,6 @@ public class BookingExceptionHandler {
         return ResponseEntity.badRequest().body(
                 new ApiError(OffsetDateTime.now(ZoneOffset.UTC), 400,
                         exception.getMessage(), Map.of())
-        );
-    }
-
-    @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<ApiError> handleConflictOrState(IllegalStateException exception) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(
-                new ApiError(OffsetDateTime.now(ZoneOffset.UTC), 409,
-                        exception.getMessage(), Map.of())
-        );
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ApiError> handleResponseStatus(ResponseStatusException exception) {
-        int statusCode = exception.getStatusCode().value();
-        return ResponseEntity.status(exception.getStatusCode()).body(
-                new ApiError(OffsetDateTime.now(ZoneOffset.UTC), statusCode,
-                        exception.getReason() != null ? exception.getReason() : exception.getMessage(), Map.of())
         );
     }
 

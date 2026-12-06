@@ -216,9 +216,9 @@ export default function CashierPOS() {
             </span>
           )}
           {actionNotice && <span className="pos-notice-toast">{actionNotice}</span>}
-          <button 
-            type="button" 
-            className="btn-ghost-sm" 
+          <button
+            type="button"
+            className="btn-ghost-sm"
             onClick={handleReset}
             disabled={loading}
           >
@@ -240,9 +240,9 @@ export default function CashierPOS() {
           <p className="dash-error-help">
             The frontend could not retrieve floor tables or open orders from <code>/api/pos/*</code>. Please make sure the Spring Boot server is started on <code>http://localhost:8080</code> and connected to the database.
           </p>
-          <button 
-            type="button" 
-            className="primary-button" 
+          <button
+            type="button"
+            className="primary-button"
             onClick={loadData}
             disabled={loading}
           >

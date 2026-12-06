@@ -52,6 +52,7 @@ public class AuthService {
 		this.refreshDays = refreshDays;
 	}
 
+
 	@Transactional
 	public void register(RegisterRequest req) {
 		String email = req.email().trim().toLowerCase();
@@ -110,6 +111,7 @@ public class AuthService {
 		User user = users.findByEmail(req.email().trim().toLowerCase())
 				.filter(u -> encoder.matches(req.password(), u.getPasswordHash()))
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password"));
+		requireActive(user);
 		return issueTokens(user);
 	}
 
@@ -120,12 +122,19 @@ public class AuthService {
 				.filter(t -> !t.isRevoked() && t.getExpiresAt().isAfter(Instant.now()))
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Session expired, please log in again"));
 		stored.setRevoked(true);
+		requireActive(stored.getUser());
 		return issueTokens(stored.getUser());
 	}
 
 	@Transactional
 	public void logout(String rawRefreshToken) {
 		refreshTokens.findByTokenHash(sha256(rawRefreshToken)).ifPresent(t -> t.setRevoked(true));
+	}
+
+	private static void requireActive(User user) {
+		if (!Boolean.TRUE.equals(user.getIsActive())) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is deactivated");
+		}
 	}
 
 	private AuthResponse issueTokens(User user) {
