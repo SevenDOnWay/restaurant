@@ -396,7 +396,7 @@ public class PosService {
             col("amount", total),
             col("amount_received", received),
             col("change_amount", received.subtract(total)),
-            raw("status", "'SUCCESS'"),
+            raw("status", "'COMPLETED'"),
             col("transaction_ref", "TX-" + UUID.randomUUID()),
             raw("paid_at", "NOW()"),
             raw("created_at", "NOW()"),
