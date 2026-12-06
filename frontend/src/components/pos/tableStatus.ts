@@ -1,4 +1,4 @@
-import type { TableStatus } from '../../services/mockData'
+import type { TableStatus } from '../../types/restaurant'
 
 export const STATUS_LABELS: Record<TableStatus, string> = {
   AVAILABLE: 'Available',

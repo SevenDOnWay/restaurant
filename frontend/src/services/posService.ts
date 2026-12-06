@@ -5,7 +5,7 @@ import type {
   UnpaidOrder,
   TableStatus,
   PaymentMethod,
-} from './mockData'
+} from '../types/restaurant'
 
 export async function getTables(): Promise<RestaurantTable[]> {
   return await api<RestaurantTable[]>('/pos/tables')

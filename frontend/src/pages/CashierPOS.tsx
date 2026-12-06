@@ -24,7 +24,7 @@ import type {
   UnpaidOrder,
   TableStatus,
   PaymentMethod,
-} from '../services/mockData'
+} from '../types/restaurant'
 
 type View = 'TABLES' | 'MENU' | 'UNPAID' | 'RESERVATIONS'
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { UnpaidOrder, PaymentMethod } from '../../services/mockData'
+import type { UnpaidOrder, PaymentMethod } from '../../types/restaurant'
 
 type Props = {
   order: UnpaidOrder | null

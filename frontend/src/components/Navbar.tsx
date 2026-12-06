@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { NavLink, Link } from 'react-router-dom'
 import { useAuth, type User, type UserRole } from '../auth-context'
+import { useCart } from '../cart-context'
+import ExperimentalModal, { type ExperimentalMode } from './ExperimentalModal'
 
 type Props = {
   user?: User | null
@@ -10,17 +12,26 @@ type Props = {
 
 export default function Navbar({ onLogin }: Props) {
   const { user, logout } = useAuth()
+  const { totalCount } = useCart()
   const [staffMenuOpen, setStaffMenuOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false)
+  const [experimentalMode, setExperimentalMode] = useState<ExperimentalMode>(null)
+
+  const staffMenuRef = useRef<HTMLDivElement>(null)
+  const userMenuRef = useRef<HTMLDivElement>(null)
 
   const currentRole: UserRole = user?.role || 'CUSTOMER'
   const isStaff = user && ['ADMIN', 'MANAGER', 'CASHIER', 'COOK'].includes(currentRole)
 
-  // Close dropdown on click outside
+  // Close dropdowns on click outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+      const target = event.target as Node
+      if (staffMenuRef.current && !staffMenuRef.current.contains(target)) {
         setStaffMenuOpen(false)
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(target)) {
+        setUserDropdownOpen(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -48,7 +59,7 @@ export default function Navbar({ onLogin }: Props) {
 
           {/* Staff Hub Dropdown - visible to Staff only */}
           {isStaff && (
-            <div className="staff-hub-dropdown" ref={menuRef}>
+            <div className="staff-hub-dropdown" ref={staffMenuRef}>
               <button
                 type="button"
                 className={`staff-hub-btn ${staffMenuOpen ? 'active' : ''}`}
@@ -156,23 +167,117 @@ export default function Navbar({ onLogin }: Props) {
         </div>
 
         <div className="nav-actions">
+          {/* Cart Icon Button - Positioned to the left of the avatar/login */}
+          <Link
+            to="/cart"
+            className="cart-nav-btn"
+            aria-label={`Shopping cart with ${totalCount} items`}
+            title="View Cart"
+          >
+            <svg
+              className="cart-nav-icon"
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
+            {totalCount > 0 && <span className="cart-badge-count">{totalCount}</span>}
+          </Link>
+
+          {/* User Profile Avatar Dropdown */}
           {user ? (
-            <>
-              <span className="nav-user">
-                Hi, {user.name}
+            <div className="user-profile-dropdown" ref={userMenuRef}>
+              <button
+                type="button"
+                className={`user-profile-btn ${userDropdownOpen ? 'active' : ''}`}
+                onClick={() => setUserDropdownOpen(prev => !prev)}
+                aria-expanded={userDropdownOpen}
+                aria-haspopup="true"
+              >
+                <span className="user-avatar-circle" aria-hidden="true">
+                  {user.name.charAt(0).toUpperCase()}
+                </span>
+                <span className="user-btn-name">{user.name}</span>
                 {user.role && user.role !== 'CUSTOMER' && (
-                  <span className={`staff-role-pill role-${user.role.toLowerCase()}`} style={{ marginLeft: '6px' }}>
+                  <span className={`staff-role-pill role-${user.role.toLowerCase()}`}>
                     {user.role}
                   </span>
                 )}
-              </span>
-              <button className="login-button" onClick={logout}>Log out</button>
-            </>
+                <span className="dropdown-arrow">{userDropdownOpen ? '^' : 'v'}</span>
+              </button>
+
+              {userDropdownOpen && (
+                <div className="user-dropdown-panel" role="menu">
+                  <div className="dropdown-header">
+                    <span className="dropdown-label">Account</span>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--ink)' }}>{user.name}</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '2px', wordBreak: 'break-all' }}>
+                      {user.email}
+                    </div>
+                  </div>
+
+                  <div className="dropdown-divider" />
+
+                  <div className="user-dropdown-actions">
+                    <button
+                      type="button"
+                      className="user-dropdown-item"
+                      onClick={() => {
+                        setUserDropdownOpen(false)
+                        setExperimentalMode('CHANGE_NAME')
+                      }}
+                    >
+                      <span>Change name</span>
+                      <span className="experimental-tag">Experimental</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="user-dropdown-item"
+                      onClick={() => {
+                        setUserDropdownOpen(false)
+                        setExperimentalMode('VERIFY_EMAIL')
+                      }}
+                    >
+                      <span>Verify email</span>
+                      <span className="experimental-tag">Experimental</span>
+                    </button>
+                  </div>
+
+                  <div className="dropdown-divider" />
+
+                  <button
+                    type="button"
+                    className="user-dropdown-logout-btn"
+                    onClick={() => {
+                      setUserDropdownOpen(false)
+                      logout()
+                    }}
+                  >
+                    Log out
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <button className="login-button" onClick={onLogin}>Log in</button>
           )}
         </div>
       </nav>
+
+      <ExperimentalModal
+        mode={experimentalMode}
+        onClose={() => setExperimentalMode(null)}
+      />
     </header>
   )
 }

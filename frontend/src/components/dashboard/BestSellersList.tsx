@@ -1,4 +1,4 @@
-import type { BestSellerItem } from '../../services/mockData'
+import type { BestSellerItem } from '../../types/restaurant'
 
 type Props = {
   items: BestSellerItem[]

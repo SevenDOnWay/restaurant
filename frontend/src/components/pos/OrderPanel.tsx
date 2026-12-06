@@ -1,5 +1,5 @@
 import type { PublicDish } from '../../services/menuService'
-import type { RestaurantTable, TableStatus, UnpaidOrder } from '../../services/mockData'
+import type { RestaurantTable, TableStatus, UnpaidOrder } from '../../types/restaurant'
 import { STATUS_LABELS } from './tableStatus'
 
 export type CartLine = { dish: PublicDish; quantity: number }

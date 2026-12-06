@@ -8,6 +8,7 @@ import Navbar from './components/Navbar'
 import RoleGuard from './components/RoleGuard'
 
 import Booking from './pages/Booking'
+import Cart from './pages/Cart'
 import Home from './pages/Home'
 import Menu from './pages/Menu'
 import UserManagement from './pages/UserManagement'
@@ -74,11 +75,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
 
           <Route path="/menu" element={<Menu />} />
-
-          <Route
-            path="/booking"
-            element={<Booking openAuth={openAuth} />}
-          />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/booking" element={<Booking openAuth={openAuth} />} />
 
           {/* Admin Dashboard: ADMIN and MANAGER */}
           <Route

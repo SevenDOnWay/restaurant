@@ -1,5 +1,8 @@
 package org.example.backend;
 
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 
@@ -101,6 +104,8 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/menu").permitAll()
 						.requestMatchers("/api/menu-items/**", "/api/categories").hasAnyRole("ADMIN", "MANAGER")
 
+						// Shopping Cart for Customers
+						.requestMatchers("/api/cart/**").hasRole("CUSTOMER")
 						// User administration is ADMIN only
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 

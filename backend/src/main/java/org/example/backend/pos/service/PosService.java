@@ -1,13 +1,11 @@
 package org.example.backend.pos.service;
 
-import org.example.backend.kitchen.KitchenSseService;
+import org.example.backend.kitchen.service.KitchenService;
 import org.example.backend.pos.dto.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -29,11 +27,11 @@ public class PosService {
     private static final Set<String> PAYMENT_METHODS = Set.of("CASH", "CARD", "BANK_TRANSFER", "E_WALLET");
 
     private final JdbcTemplate jdbcTemplate;
-    private final KitchenSseService kitchenSseService;
+    private final KitchenService kitchenService;
 
-    public PosService(JdbcTemplate jdbcTemplate, KitchenSseService kitchenSseService) {
+    public PosService(JdbcTemplate jdbcTemplate, KitchenService kitchenService) {
         this.jdbcTemplate = jdbcTemplate;
-        this.kitchenSseService = kitchenSseService;
+        this.kitchenService = kitchenService;
     }
 
     /** Opens a dine-in order for a table, or adds dishes to the order that is already open. */
@@ -130,12 +128,7 @@ public class PosService {
         );
 
         // Notify the kitchen only once the order is really saved.
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                kitchenSseService.broadcastTickets();
-            }
-        });
+        kitchenService.notifyOrderChangedAfterCommit();
 
         return new TableOrderResponse(String.valueOf(orderId), getTables(), getUnpaidOrders());
     }

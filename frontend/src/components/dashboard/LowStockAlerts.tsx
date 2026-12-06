@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { LowStockItem } from '../../services/mockData'
+import type { LowStockItem } from '../../types/restaurant'
 
 type Props = {
   items: LowStockItem[]

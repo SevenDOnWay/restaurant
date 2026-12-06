@@ -11,7 +11,7 @@ import {
 
 import type { TooltipContentProps } from 'recharts'
 
-import type { DailyRevenueRecord, PaymentMethod } from '../../services/mockData'
+import type { DailyRevenueRecord, PaymentMethod } from '../../types/restaurant'
 
 type Props = {
   data: DailyRevenueRecord[]

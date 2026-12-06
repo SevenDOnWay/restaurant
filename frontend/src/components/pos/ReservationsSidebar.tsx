@@ -1,4 +1,4 @@
-import type { ReservationItem } from '../../services/mockData'
+import type { ReservationItem } from '../../types/restaurant'
 
 type Props = {
   reservations: ReservationItem[]

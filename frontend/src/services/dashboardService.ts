@@ -4,7 +4,7 @@ import type {
   BestSellerItem,
   LowStockItem,
   MenuItemRating,
-} from './mockData'
+} from '../types/restaurant'
 
 export async function getRevenueData(days = 7): Promise<DailyRevenueRecord[]> {
   return await api<DailyRevenueRecord[]>(`/dashboard/revenue?days=${days}`)
