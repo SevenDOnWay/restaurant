@@ -263,7 +263,7 @@ export default function Booking({ openAuth }: Props) {
               <button
                 type="button"
                 aria-label="More guests"
-                disabled={form.guests >= 20}
+                disabled={form.guests >= 50}
                 onClick={() => update({ guests: form.guests + 1 })}
               >
                 +

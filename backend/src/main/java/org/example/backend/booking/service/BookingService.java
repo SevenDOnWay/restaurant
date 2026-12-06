@@ -1,5 +1,7 @@
 package org.example.backend.booking.service;
 
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 import org.example.backend.booking.dto.CreateDeliveryOrderRequest;
 import org.example.backend.booking.dto.CreateTableReservationRequest;
 import org.example.backend.booking.dto.DeliveryOrderResponse;
@@ -120,7 +122,7 @@ public class BookingService {
                 targetZone, request.guests(), startTime, endTime
         );
         if (availableTables.isEmpty()) {
-            throw new IllegalStateException(
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "No available tables found in the " + areaLabel + " area for " + request.guests()
                             + " guests at " + request.time() + ". Please choose another time slot or seating area."
             );
