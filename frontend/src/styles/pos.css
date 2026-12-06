@@ -381,6 +381,18 @@
 
 .pay-btn:hover { background: #205036; }
 
+.ticket-actions { display: flex; gap: 8px; align-items: center; }
+.cancel-order-btn {
+  background: transparent;
+  color: var(--tomato-dark);
+  border: 1px solid var(--tomato);
+  padding: 9px 14px;
+  border-radius: 8px;
+  font: 700 0.85rem var(--body);
+  cursor: pointer;
+}
+.cancel-order-btn:hover { background: #fbe9e6; }
+
 .empty-unpaid-state {
   text-align: center;
   padding: 30px 10px;
@@ -696,6 +708,8 @@
 .order-primary { background: var(--tomato); border: 1px solid var(--tomato); color: #fff; }
 .order-secondary { background: var(--paper); border: 1px solid var(--ink); color: var(--ink); }
 .order-primary:disabled, .order-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+.order-cancel { width: 100%; padding: 10px; background: transparent; border: 0; color: var(--tomato-dark); font: 700 0.88rem var(--body); text-decoration: underline; cursor: pointer; }
+.order-cancel:disabled { opacity: 0.45; cursor: not-allowed; }
 
 @media (max-width: 1100px) {
   .pos-order-col { position: static; }

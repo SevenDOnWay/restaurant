@@ -67,4 +67,12 @@ public class PosController {
     ) {
         return posService.payOrder(id, request.paymentMethod(), request.amountReceived());
     }
+
+    @PostMapping("/orders/{id}/cancel")
+    public PayOrderResponse cancelOrder(
+        @PathVariable Long id,
+        Authentication authentication
+    ) {
+        return posService.cancelOrder(id, authentication != null ? authentication.getName() : null);
+    }
 }

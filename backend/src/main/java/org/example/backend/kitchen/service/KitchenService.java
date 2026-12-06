@@ -201,7 +201,11 @@ public class KitchenService {
         }
     }
 
-    private void syncOrderStatus(Long orderId) {
+    /**
+     * Derives PREPARING / READY from the order's items. The status guards in the SQL below
+     * follow the transition table in org.example.backend.order.OrderTransitions.
+     */
+    public void syncOrderStatus(Long orderId) {
         Map<String, Object> counts = jdbcTemplate.queryForMap("""
             SELECT
                 COUNT(*) FILTER (WHERE kitchen_status IN ('QUEUED', 'COOKING')) AS pending_cnt,

@@ -14,6 +14,7 @@ type Props = {
   onQuantityChange: (dishId: number, quantity: number) => void
   onSend: () => void
   onPay: () => void
+  onCancel: () => void
   onChangeStatus: (status: TableStatus) => void
   onAddDishes: () => void
 }
@@ -25,7 +26,7 @@ const money = (value: number) => `${value.toLocaleString('vi-VN')}₫`
 
 export default function OrderPanel({
   table, order, cart, guests, sending,
-  onGuestsChange, onQuantityChange, onSend, onPay, onChangeStatus, onAddDishes,
+  onGuestsChange, onQuantityChange, onSend, onPay, onCancel, onChangeStatus, onAddDishes,
 }: Props) {
   if (!table) {
     return (
@@ -121,6 +122,15 @@ export default function OrderPanel({
         </button>
       )}
       {order && cart.length > 0 && <p className="pos-hint">Send or remove the new items before payment.</p>}
+      {order && (
+        order.cancellable ? (
+          <button type="button" className="order-cancel" disabled={sending} onClick={onCancel}>
+            Cancel order
+          </button>
+        ) : (
+          <p className="pos-hint">The kitchen has started this order, so it can no longer be cancelled.</p>
+        )
+      )}
     </div>
   )
 }
