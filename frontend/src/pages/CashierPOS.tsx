@@ -4,6 +4,9 @@ import FloorPlanGrid from '../components/pos/FloorPlanGrid'
 import ReservationsSidebar from '../components/pos/ReservationsSidebar'
 import UnpaidQueue from '../components/pos/UnpaidQueue'
 import PaymentModal from '../components/pos/PaymentModal'
+import MenuGrid from '../components/pos/MenuGrid'
+import OrderPanel, { type CartLine } from '../components/pos/OrderPanel'
+import { getPublicMenu, type PublicDish } from '../services/menuService'
 import '../styles/pos.css'
 import {
   getTables,
@@ -13,6 +16,7 @@ import {
   getUnpaidOrders,
   payOrder,
   resetPosData,
+  createOrder,
 } from '../services/posService'
 import type {
   RestaurantTable,
@@ -21,6 +25,8 @@ import type {
   TableStatus,
   PaymentMethod,
 } from '../services/mockData'
+
+type View = 'TABLES' | 'MENU' | 'UNPAID' | 'RESERVATIONS'
 
 export default function CashierPOS() {
   const [tables, setTables] = useState<RestaurantTable[]>([])
@@ -31,16 +37,24 @@ export default function CashierPOS() {
   const [actionNotice, setActionNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [view, setView] = useState<View>('TABLES')
+  const [dishes, setDishes] = useState<PublicDish[]>([])
+  // Unsent dishes and guest counts are kept per table, so switching tables loses nothing
+  const [carts, setCarts] = useState<Record<string, CartLine[]>>({})
+  const [guestCounts, setGuestCounts] = useState<Record<string, number>>({})
+  const [sending, setSending] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [tData, rData, uData] = await Promise.all([
+      const [tData, rData, uData, mData] = await Promise.all([
         getTables(),
         getReservations(),
         getUnpaidOrders(),
+        getPublicMenu(),
       ])
+      setDishes(mData)
       setTables(tData)
       setReservations(rData)
       setUnpaidOrders(uData)
@@ -62,6 +76,59 @@ export default function CashierPOS() {
 
   function handleSelectTable(table: RestaurantTable) {
     setSelectedTableId(prev => (prev === table.id ? null : table.id))
+  }
+
+  const selectedTable = tables.find(t => t.id === selectedTableId) ?? null
+  const selectedOrder = unpaidOrders.find(o => o.orderId === selectedTable?.unpaidOrderId) ?? null
+  const cart = selectedTableId ? carts[selectedTableId] ?? [] : []
+  const guests = selectedTable
+    ? guestCounts[selectedTable.id] ?? selectedTable.currentGuests ?? 1
+    : 1
+
+  function handleQuantityChange(dishId: number, quantity: number) {
+    if (!selectedTableId) return
+    setCarts(prev => ({
+      ...prev,
+      [selectedTableId]: (prev[selectedTableId] ?? [])
+        .map(l => (l.dish.id === dishId ? { ...l, quantity } : l))
+        .filter(l => l.quantity > 0),
+    }))
+  }
+
+  function handleAddDish(dish: PublicDish) {
+    if (!selectedTableId) return
+    setCarts(prev => {
+      const lines = prev[selectedTableId] ?? []
+      const exists = lines.some(l => l.dish.id === dish.id)
+      return {
+        ...prev,
+        [selectedTableId]: exists
+          ? lines.map(l => (l.dish.id === dish.id ? { ...l, quantity: Math.min(99, l.quantity + 1) } : l))
+          : [...lines, { dish, quantity: 1 }],
+      }
+    })
+  }
+
+  async function handleSendOrder() {
+    if (!selectedTable || cart.length === 0) return
+    const tableId = selectedTable.id
+    setSending(true)
+    try {
+      const result = await createOrder(
+        tableId,
+        guests,
+        cart.map(l => ({ menuItemId: l.dish.id, quantity: l.quantity })),
+      )
+      setTables(result.tables)
+      setUnpaidOrders(result.unpaidOrders)
+      setCarts(prev => ({ ...prev, [tableId]: [] }))
+      showNotice(`Order sent for Table ${selectedTable.tableNumber}`)
+    } catch (err) {
+      showNotice(`Error: ${getErrorMessage(err, 'Order failed')}`)
+      if (isConflictError(err)) loadData()
+    } finally {
+      setSending(false)
+    }
   }
 
   async function handleChangeTableStatus(tableId: string, status: TableStatus) {
@@ -87,16 +154,25 @@ export default function CashierPOS() {
     }
   }
 
-  async function handleConfirmPayment(orderId: string, method: PaymentMethod) {
+  async function handleConfirmPayment(orderId: string, method: PaymentMethod, amountReceived: number) {
     try {
-      const result = await payOrder(orderId, method)
+      const paidTableId = tables.find(t => t.unpaidOrderId === orderId)?.id
+      const result = await payOrder(orderId, method, amountReceived)
       setUnpaidOrders(result.unpaidOrders)
       setTables(result.tables)
-      setActivePaymentOrder(null)
+      if (paidTableId) {
+        setGuestCounts(prev => {
+          const next = { ...prev }
+          delete next[paidTableId]
+          return next
+        })
+      }
       showNotice(`Order #${orderId} marked PAID via ${method}`)
+      return true
     } catch (err) {
       showNotice(`Payment Error: ${getErrorMessage(err, 'Payment failed')}`)
       if (isConflictError(err)) loadData()
+      return false
     }
   }
 
@@ -108,6 +184,7 @@ export default function CashierPOS() {
       setReservations(result.reservations)
       setUnpaidOrders(result.unpaidOrders)
       setSelectedTableId(null)
+      setDishes(await getPublicMenu())
       showNotice('POS data synchronized with server')
     } catch (err) {
       showNotice(`Error: ${getErrorMessage(err, 'Sync failed')}`)
@@ -122,9 +199,9 @@ export default function CashierPOS() {
       <div className="pos-top-bar">
         <div>
           <span className="eyebrow">FRONT OF HOUSE | CASHIER TERMINAL</span>
-          <h1>Cashier POS & Floor Management</h1>
+          <h1>Cashier POS</h1>
           <p className="page-desc">
-            Monitor table turn, check in reservations, and collect payments on open checks.
+            Pick a table, add dishes, send them to the kitchen and collect payment.
           </p>
         </div>
 
@@ -173,28 +250,62 @@ export default function CashierPOS() {
           </button>
         </div>
       ) : (
-        /* Main POS Layout: Left is Floor Plan, Right is Reservations & Unpaid Queue */
+        /* Main POS Layout: Left is the working view, Right is the order for the selected table */
         <div className="pos-main-layout">
-          {/* Floor Plan Section */}
-          <section className="pos-floorplan-col">
-            <FloorPlanGrid
-              tables={tables}
-              selectedTableId={selectedTableId}
-              onSelectTable={handleSelectTable}
-              onChangeStatus={handleChangeTableStatus}
-            />
+          <section className="pos-work-col">
+            <nav className="pos-view-tabs" aria-label="POS views">
+              {([
+                ['TABLES', 'Tables'],
+                ['MENU', 'Menu'],
+                ['UNPAID', `Unpaid (${unpaidOrders.length})`],
+                ['RESERVATIONS', 'Reservations'],
+              ] as Array<[View, string]>).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={view === id ? 'active' : ''}
+                  onClick={() => setView(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+
+            {view === 'TABLES' && (
+              <FloorPlanGrid
+                tables={tables}
+                selectedTableId={selectedTableId}
+                onSelectTable={handleSelectTable}
+              />
+            )}
+            {view === 'MENU' && (
+              <MenuGrid
+                dishes={dishes}
+                onAdd={handleAddDish}
+                disabled={!selectedTable || selectedTable.status === 'OUT_OF_SERVICE'}
+              />
+            )}
+            {view === 'UNPAID' && (
+              <UnpaidQueue orders={unpaidOrders} onOpenPayment={order => setActivePaymentOrder(order)} />
+            )}
+            {view === 'RESERVATIONS' && (
+              <ReservationsSidebar reservations={reservations} onSeat={handleSeatReservation} />
+            )}
           </section>
 
-          {/* Side panels */}
-          <aside className="pos-sidebar-col">
-            <UnpaidQueue
-              orders={unpaidOrders}
-              onOpenPayment={order => setActivePaymentOrder(order)}
-            />
-
-            <ReservationsSidebar
-              reservations={reservations}
-              onSeat={handleSeatReservation}
+          <aside className="pos-order-col">
+            <OrderPanel
+              table={selectedTable}
+              order={selectedOrder}
+              cart={cart}
+              guests={guests}
+              sending={sending}
+              onGuestsChange={value => selectedTableId && setGuestCounts(prev => ({ ...prev, [selectedTableId]: value }))}
+              onQuantityChange={handleQuantityChange}
+              onSend={handleSendOrder}
+              onPay={() => setActivePaymentOrder(selectedOrder)}
+              onChangeStatus={status => selectedTableId && handleChangeTableStatus(selectedTableId, status)}
+              onAddDishes={() => setView('MENU')}
             />
           </aside>
         </div>
