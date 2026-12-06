@@ -52,6 +52,7 @@ public class AuthService {
 		this.refreshDays = refreshDays;
 	}
 
+
 	@Transactional
 	public void register(RegisterRequest req) {
 		String email = req.email().trim().toLowerCase();

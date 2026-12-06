@@ -6,6 +6,8 @@ import Navbar from './components/Navbar'
 import Booking from './pages/Booking'
 import Home from './pages/Home'
 import Menu from './pages/Menu'
+import UserManagement from './pages/UserManagement'
+import RoleGuard from './components/RoleGuard'
 
 export default function App() {
   const { user } = useAuth()
@@ -52,6 +54,14 @@ export default function App() {
           <Route path="/booking" element={<Booking openAuth={openAuth} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <Route
+          path="/admin/users"
+          element={
+            <RoleGuard role="ADMIN" exact>
+              <UserManagement />
+            </RoleGuard>
+          }
+        />
       </main>
       <AuthModal open={authOpen} reason={reason} onClose={closeAuth} onSuccess={onLoggedIn} />
     </>
