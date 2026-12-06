@@ -1,7 +1,8 @@
 package org.example.backend;
 
-import jakarta.servlet.RequestDispatcher;
-import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.List;
+
 import org.example.backend.auth.jwt.JwtAuthFilter;
 import org.example.backend.auth.jwt.JwtService;
 import org.springframework.context.annotation.Bean;
@@ -22,10 +23,11 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.util.List;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletResponse;
+import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 @EnableWebSecurity
@@ -85,6 +87,8 @@ public class SecurityConfig {
 						})
 				)
 				.authorizeHttpRequests(auth -> auth
+						// Lets the kitchen event stream finish; the first request was already checked
+						.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
 						// React static files
 						.requestMatchers("/", "/index.html", "/assets/**", "/*.svg", "/favicon.ico").permitAll()
 						// Public Auth endpoints
