@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.example.backend.inventory.service.StockGuardService;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,11 +20,13 @@ import java.util.Map;
 public class KitchenService {
 
     private final JdbcTemplate jdbcTemplate;
+    private final StockGuardService stockGuard;
     private final KitchenSseService kitchenSseService;
 
-    public KitchenService(JdbcTemplate jdbcTemplate, KitchenSseService kitchenSseService) {
+    public KitchenService(JdbcTemplate jdbcTemplate, KitchenSseService kitchenSseService, StockGuardService stockGuard) {
         this.jdbcTemplate = jdbcTemplate;
         this.kitchenSseService = kitchenSseService;
+        this.stockGuard = stockGuard;
     }
 
     @Transactional(readOnly = true)
@@ -120,10 +123,12 @@ public class KitchenService {
         Long cookId = resolveCookId(userEmail);
 
         if ("QUEUED".equalsIgnoreCase(current)) {
-            jdbcTemplate.update(
-                    "UPDATE order_items SET kitchen_status = 'COOKING', started_at = COALESCE(started_at, NOW()), cook_id = COALESCE(cook_id, ?), updated_by = ? WHERE id = ?",
+            stockGuard.lockForOrderItem(itemId);
+            int changed = jdbcTemplate.update(
+                    "UPDATE order_items SET kitchen_status = 'COOKING', started_at = COALESCE(started_at, NOW()), cook_id = COALESCE(cook_id, ?), updated_by = ? WHERE id = ? AND kitchen_status='QUEUED'",
                     cookId, cookId, itemId
             );
+            if (changed == 1) stockGuard.consumeForOrderItem(itemId, cookId);
         } else if ("COOKING".equalsIgnoreCase(current)) {
             // chk_order_items_times requires ready_at >= started_at
             jdbcTemplate.update(
@@ -150,8 +155,14 @@ public class KitchenService {
         );
 
         if (unreadyCount != null && unreadyCount > 0) {
+            List<Long> queuedIds = jdbcTemplate.queryForList("SELECT id FROM order_items WHERE order_id=? AND kitchen_status='QUEUED' ORDER BY id FOR UPDATE", Long.class, orderId);
+            stockGuard.lockForOrderItems(queuedIds);
+            for (Long queuedId : queuedIds) {
+                int changed = jdbcTemplate.update("UPDATE order_items SET kitchen_status='READY', started_at=COALESCE(started_at,NOW()), ready_at=GREATEST(NOW(),COALESCE(started_at,NOW())), cook_id=COALESCE(cook_id,?), updated_by=? WHERE id=? AND kitchen_status='QUEUED'", cookId, cookId, queuedId);
+                if (changed == 1) stockGuard.consumeForOrderItem(queuedId, cookId);
+            }
             jdbcTemplate.update(
-                    "UPDATE order_items SET kitchen_status = 'READY', started_at = COALESCE(started_at, NOW()), ready_at = GREATEST(NOW(), COALESCE(started_at, NOW())), cook_id = COALESCE(cook_id, ?), updated_by = ? WHERE order_id = ? AND kitchen_status IN ('QUEUED', 'COOKING')",
+                    "UPDATE order_items SET kitchen_status = 'READY', started_at = COALESCE(started_at, NOW()), ready_at = GREATEST(NOW(), COALESCE(started_at, NOW())), cook_id = COALESCE(cook_id, ?), updated_by = ? WHERE order_id = ? AND kitchen_status = 'COOKING'",
                     cookId, cookId, orderId
             );
             jdbcTemplate.update(

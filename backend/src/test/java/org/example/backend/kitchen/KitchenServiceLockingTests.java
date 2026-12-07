@@ -38,7 +38,7 @@ class KitchenServiceLockingTests {
 
     @BeforeEach
     void setUp() {
-        kitchen = new KitchenService(jdbc, mock(KitchenSseService.class));
+        kitchen = new KitchenService(jdbc, mock(KitchenSseService.class), new org.example.backend.inventory.service.StockGuardService(jdbc));
         when(jdbc.queryForList(startsWith("SELECT order_id FROM order_items"), eq(ITEM_ID)))
                 .thenReturn(List.of(Map.of("order_id", ORDER_ID)));
     }

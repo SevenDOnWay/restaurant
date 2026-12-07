@@ -7,6 +7,7 @@ import org.example.backend.cart.entity.CartItemId;
 import org.example.backend.cart.repository.CartItemRepository;
 import org.example.backend.cart.repository.CartRepository;
 import org.example.backend.kitchen.service.KitchenService;
+import org.example.backend.inventory.service.StockGuardService;
 import org.example.backend.menu.MenuItem;
 import org.example.backend.menu.MenuItemRepository;
 import org.example.backend.user.User;
@@ -34,6 +35,7 @@ public class CartService {
     private final UserRepository userRepository;
     private final JdbcTemplate jdbcTemplate;
     private final KitchenService kitchenService;
+    private final StockGuardService stockGuard;
 
     public CartService(
             CartRepository cartRepository,
@@ -41,7 +43,8 @@ public class CartService {
             MenuItemRepository menuItemRepository,
             UserRepository userRepository,
             JdbcTemplate jdbcTemplate,
-            KitchenService kitchenService
+            KitchenService kitchenService,
+            StockGuardService stockGuard
     ) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
@@ -49,6 +52,7 @@ public class CartService {
         this.userRepository = userRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.kitchenService = kitchenService;
+        this.stockGuard = stockGuard;
     }
 
     private User getCustomer(String email) {
@@ -218,6 +222,9 @@ public class CartService {
         if (cart.getItems().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart is empty");
         }
+        Map<Long, Integer> requested = new java.util.LinkedHashMap<>();
+        cart.getItems().forEach(item -> requested.merge(item.getMenuItem().getId(), (int)item.getQuantity(), Integer::sum));
+        stockGuard.assertAvailable(requested);
 
         Long orderId;
         try {

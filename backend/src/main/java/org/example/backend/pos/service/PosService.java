@@ -1,6 +1,7 @@
 package org.example.backend.pos.service;
 
 import org.example.backend.kitchen.service.KitchenService;
+import org.example.backend.inventory.service.StockGuardService;
 import org.example.backend.order.OrderStatus;
 import org.example.backend.order.OrderTransitions;
 import org.example.backend.order.OrderWorkflow;
@@ -32,11 +33,13 @@ public class PosService {
     private final JdbcTemplate jdbcTemplate;
     private final KitchenService kitchenService;
     private final OrderWorkflow orderWorkflow;
+    private final StockGuardService stockGuard;
 
-    public PosService(JdbcTemplate jdbcTemplate, KitchenService kitchenService, OrderWorkflow orderWorkflow) {
+    public PosService(JdbcTemplate jdbcTemplate, KitchenService kitchenService, OrderWorkflow orderWorkflow, StockGuardService stockGuard) {
         this.jdbcTemplate = jdbcTemplate;
         this.kitchenService = kitchenService;
         this.orderWorkflow = orderWorkflow;
+        this.stockGuard = stockGuard;
     }
 
     /** Opens a dine-in order for a table, or adds dishes to the order that is already open. */
@@ -74,16 +77,20 @@ public class PosService {
             lines.add(new NewLine(item.menuItemId(), item.quantity(), prices.get(0), lineTotal));
             added = added.add(lineTotal);
         }
-        BigDecimal addedTax = added.multiply(TAX_RATE).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal addedTotal = added.add(addedTax);
-
-        Long userId = findUserId(userEmail);
+        // Keep order locks ahead of ingredient locks, matching the kitchen's lock order.
+        // This avoids a POS/kitchen deadlock when a cashier adds items to an open table order.
         List<Long> openOrders = jdbcTemplate.query(
             "SELECT id FROM orders WHERE table_id = ? AND payment_status = 'UNPAID' AND status NOT IN ('CANCELLED', 'COMPLETED') ORDER BY ordered_at ASC LIMIT 1 FOR UPDATE",
             (rs, rowNum) -> rs.getLong("id"),
             request.tableId()
         );
+        Map<Long, Integer> requested = new java.util.LinkedHashMap<>();
+        request.items().forEach(item -> requested.merge(item.menuItemId(), item.quantity(), Integer::sum));
+        stockGuard.assertAvailable(requested);
+        BigDecimal addedTax = added.multiply(TAX_RATE).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal addedTotal = added.add(addedTax);
 
+        Long userId = findUserId(userEmail);
         Long orderId;
         if (openOrders.isEmpty()) {
             orderId = insertRow("orders", true,
