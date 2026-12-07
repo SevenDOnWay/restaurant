@@ -5,20 +5,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 public class PosService {
@@ -255,86 +247,328 @@ public class PosService {
     }
 
     @Transactional
-    public PayOrderResponse payOrder(Long orderId, String method, BigDecimal amountReceived) {
-        String paymentMethod = method != null ? method.toUpperCase() : "CASH";
+    public PayOrderResponse payOrder(
+            Long orderId,
+            String method,
+            BigDecimal amountReceived
+    ) {
+        String paymentMethod = method != null
+                ? method.toUpperCase()
+                : "CASH";
+
         if (!PAYMENT_METHODS.contains(paymentMethod)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid payment method");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid payment method"
+            );
         }
 
-        // The row lock makes a second payment wait, then fail the PAID check below.
+        // Lock the order to prevent duplicate payments.
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-            "SELECT id, total_amount, table_id FROM orders WHERE id = ?",
-            orderId
+                "SELECT id, total_amount, table_id, payment_status " +
+                        "FROM orders WHERE id = ? FOR UPDATE",
+                orderId
         );
 
-        if (!rows.isEmpty()) {
-            Map<String, Object> order = rows.get(0);
-            BigDecimal total = (BigDecimal) order.get("total_amount");
-            Long tableId = order.get("table_id") != null ? ((Number) order.get("table_id")).longValue() : null;
-
-        BigDecimal total = order.get("total_amount") != null ? (BigDecimal) order.get("total_amount") : BigDecimal.ZERO;
-        BigDecimal received = "CASH".equals(paymentMethod) && amountReceived != null ? amountReceived : total;
-        if (received.compareTo(total) < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount received is less than the total");
+        if (rows.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Order not found"
+            );
         }
 
-            jdbcTemplate.update("""
-                INSERT INTO payments (
-                    payment_code, order_id, method, amount, amount_received, 
-                    change_amount, status, paid_at, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, 0, 'COMPLETED', NOW(), NOW(), NOW())
-            """,
+        Map<String, Object> order = rows.get(0);
+
+        if ("PAID".equalsIgnoreCase(
+                String.valueOf(order.get("payment_status")))) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Order has already been paid"
+            );
+        }
+
+        BigDecimal total = order.get("total_amount") != null
+                ? new BigDecimal(order.get("total_amount").toString())
+                : BigDecimal.ZERO;
+
+        Long tableId = order.get("table_id") != null
+                ? ((Number) order.get("table_id")).longValue()
+                : null;
+
+        BigDecimal received =
+                "CASH".equals(paymentMethod) && amountReceived != null
+                        ? amountReceived
+                        : total;
+
+        if (received.compareTo(total) < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Amount received is less than the total"
+            );
+        }
+
+        BigDecimal change = received.subtract(total);
+
+        String paymentCode = "PAY-" +
+                UUID.randomUUID().toString()
+                        .substring(0, 8).toUpperCase();
+
+        jdbcTemplate.update("""
+        INSERT INTO payments (
+            payment_code,
+            order_id,
+            method,
+            amount,
+            amount_received,
+            change_amount,
+            status,
+            paid_at,
+            created_at,
+            updated_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS', NOW(), NOW(), NOW())
+        """,
                 paymentCode,
                 orderId,
                 paymentMethod,
-                total != null ? total : BigDecimal.ZERO,
-                total != null ? total : BigDecimal.ZERO
-            );
+                total,
+                received,
+                change
+        );
 
-            jdbcTemplate.update(
-                "UPDATE orders SET payment_status = 'PAID', status = 'COMPLETED', completed_at = NOW(), updated_at = NOW() WHERE id = ?",
+        jdbcTemplate.update("""
+        UPDATE orders
+        SET payment_status = 'PAID',
+            status = 'COMPLETED',
+            completed_at = NOW(),
+            updated_at = NOW()
+        WHERE id = ?
+        """,
                 orderId
-            );
+        );
 
-            if (tableId != null) {
-                Integer remainingUnpaid = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM orders WHERE table_id = ? AND payment_status = 'UNPAID' AND id != ? AND status NOT IN ('CANCELLED', 'COMPLETED')",
+        if (tableId != null) {
+            Integer remainingUnpaid = jdbcTemplate.queryForObject("""
+            SELECT COUNT(*)
+            FROM orders
+            WHERE table_id = ?
+              AND payment_status = 'UNPAID'
+              AND id != ?
+              AND status NOT IN ('CANCELLED', 'COMPLETED')
+            """,
                     Integer.class,
                     tableId,
                     orderId
-                );
-                if (remainingUnpaid == null || remainingUnpaid == 0) {
-                    jdbcTemplate.update(
-                        "UPDATE restaurant_tables SET status = 'AVAILABLE', updated_at = NOW() WHERE id = ?",
+            );
+
+            if (remainingUnpaid == null || remainingUnpaid == 0) {
+                jdbcTemplate.update("""
+                UPDATE restaurant_tables
+                SET status = 'AVAILABLE',
+                    updated_at = NOW()
+                WHERE id = ?
+                """,
                         tableId
-                    );
-                }
+                );
             }
         }
-        return result;
+
+        return new PayOrderResponse(
+                getUnpaidOrders(),
+                getTables()
+        );
+    }
+
+
+    @Transactional
+    public TableOrderResponse createOrder(
+            CreateOrderRequest request,
+            String username
+    ) {
+        // 1. Check table
+        List<Map<String, Object>> tableRows = jdbcTemplate.queryForList(
+                """
+                SELECT id, table_number, capacity, status
+                FROM restaurant_tables
+                WHERE id = ? AND is_active = true
+                FOR UPDATE
+                """,
+                request.tableId()
+        );
+
+        if (tableRows.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Table not found or inactive"
+            );
+        }
+
+        Map<String, Object> table = tableRows.get(0);
+
+        int capacity = ((Number) table.get("capacity")).intValue();
+
+        if (request.guestCount() > capacity) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Guest count exceeds table capacity"
+            );
+        }
+
+        String tableStatus = String.valueOf(table.get("status"));
+
+        if ("OUT_OF_SERVICE".equalsIgnoreCase(tableStatus)
+                || "CLEANING".equalsIgnoreCase(tableStatus)
+                || "DIRTY".equalsIgnoreCase(tableStatus)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Table is not available"
+            );
+        }
+
+        // 2. Read menu prices from database
+        BigDecimal subtotal = BigDecimal.ZERO;
+        List<NewLine> lines = new ArrayList<>();
+
+        for (CreateOrderRequest.Item item : request.items()) {
+
+            List<Map<String, Object>> menuRows =
+                    jdbcTemplate.queryForList(
+                            """
+                            SELECT id, price, is_available, is_active
+                            FROM menu_items
+                            WHERE id = ?
+                            """,
+                            item.menuItemId()
+                    );
+
+            if (menuRows.isEmpty()) {
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Menu item not found: " + item.menuItemId()
+                );
+            }
+
+            Map<String, Object> menu = menuRows.get(0);
+
+            if (!Boolean.TRUE.equals(menu.get("is_available"))
+                    || !Boolean.TRUE.equals(menu.get("is_active"))) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Menu item is unavailable: " + item.menuItemId()
+                );
+            }
+
+            BigDecimal unitPrice = new BigDecimal(
+                    menu.get("price").toString()
+            );
+
+            BigDecimal lineTotal = unitPrice.multiply(
+                    BigDecimal.valueOf(item.quantity())
+            );
+
+            subtotal = subtotal.add(lineTotal);
+
+            lines.add(new NewLine(
+                    item.menuItemId(),
+                    item.quantity(),
+                    unitPrice,
+                    lineTotal
+            ));
+        }
+
+        // 3. Calculate tax and total
+        subtotal = subtotal.setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal tax = subtotal.multiply(TAX_RATE)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal total = subtotal.add(tax)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal discount = BigDecimal.ZERO;
+
+        // 4. Generate order code
+        String orderCode = "ORD-" +
+                UUID.randomUUID().toString()
+                        .substring(0, 8).toUpperCase();
+
+        // 5. Insert order
+        Long orderId = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO orders (
+                    order_code,
+                    status,
+                    payment_status,
+                    table_id,
+                    guest_count,
+                    subtotal,
+                    tax_rate,
+                    tax_amount,
+                    discount_amount,
+                    total_amount,
+                    ordered_at,
+                    created_at,
+                    updated_at
+                )
+                VALUES (
+                    ?, 'PENDING', 'UNPAID', ?, ?,
+                    ?, ?, ?, ?, ?, NOW(), NOW(), NOW()
+                )
+                RETURNING id
+                """,
+                Long.class,
+                orderCode,
+                request.tableId(),
+                request.guestCount(),
+                subtotal,
+                TAX_RATE,
+                tax,
+                discount,
+                total
+        );
+
+        // 6. Insert order items
+        for (NewLine line : lines) {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO order_items (
+                        order_id,
+                        menu_item_id,
+                        quantity,
+                        unit_price,
+                        line_total,
+                        kitchen_status
+                    )
+                    VALUES (?, ?, ?, ?, ?, 'PENDING')
+                    """,
+                    orderId,
+                    line.menuItemId(),
+                    line.quantity(),
+                    line.unitPrice(),
+                    line.lineTotal()
+            );
+        }
+
+        // 7. Mark table as occupied
+        jdbcTemplate.update(
+                """
+                UPDATE restaurant_tables
+                SET status = 'OCCUPIED',
+                    updated_at = NOW()
+                WHERE id = ?
+                """,
+                request.tableId()
+        );
+
+        // 8. Return updated POS data
+        return new TableOrderResponse(
+                String.valueOf(orderId),
+                getTables(),
+                getUnpaidOrders()
+        );
     }
 
     /** Table and column names are constants from this class, never user input. */
-    private Long insertRow(String table, boolean returnId, Col... cols) {
-        List<Col> use = writable(table, cols);
-        String names = String.join(", ", use.stream().map(Col::name).toList());
-        String exprs = String.join(", ", use.stream().map(Col::expr).toList());
-        Object[] args = use.stream().filter(Col::hasArg).map(Col::arg).toArray();
-        String sql = "INSERT INTO " + table + " (" + names + ") VALUES (" + exprs + ")";
-        if (returnId) {
-            return jdbcTemplate.queryForObject(sql + " RETURNING id", Long.class, args);
-        }
-        jdbcTemplate.update(sql, args);
-        return null;
-    }
-
-    private void updateRow(String table, String where, Object whereArg, Col... cols) {
-        List<Col> use = writable(table, cols);
-        String sets = String.join(", ", use.stream().map(c -> c.name() + " = " + c.expr()).toList());
-        List<Object> args = new ArrayList<>(use.stream().filter(Col::hasArg).map(Col::arg).toList());
-        args.add(whereArg);
-        jdbcTemplate.update("UPDATE " + table + " SET " + sets + " WHERE " + where, args.toArray());
-    }
 
     private record NewLine(Long menuItemId, int quantity, BigDecimal unitPrice, BigDecimal lineTotal) {}
 
