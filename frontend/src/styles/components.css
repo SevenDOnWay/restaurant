@@ -585,6 +585,12 @@
   letter-spacing: 0.04em;
 }
 
+.dropdown-item-hint {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .experimental-badge-large {
   font-size: 0.72rem;
   font-weight: 800;
