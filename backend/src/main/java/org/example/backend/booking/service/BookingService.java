@@ -20,7 +20,8 @@ import org.example.backend.user.User;
 import org.example.backend.user.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import org.example.backend.notification.NotificationEvents.BookingConfirmedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -56,13 +57,17 @@ public class BookingService {
 
     private final MenuItemRepository menuItemRepository;
 
+    private final ApplicationEventPublisher events;
+
     public BookingService(ReservationRepository reservationRepository,
                           RestaurantTableRepository restaurantTableRepository,
                           ReservationTableRepository reservationTableRepository,
                           UserRepository userRepository,
                           DeliveryOrderRepository deliveryOrderRepository,
-                          MenuItemRepository menuItemRepository) {
+                          MenuItemRepository menuItemRepository,
+                          ApplicationEventPublisher events) {
         this.menuItemRepository = menuItemRepository;
+        this.events = events;
         this.reservationRepository = reservationRepository;
         this.restaurantTableRepository = restaurantTableRepository;
         this.reservationTableRepository = reservationTableRepository;
@@ -146,9 +151,16 @@ public class BookingService {
         Reservation saved = reservationRepository.save(reservation);
 
         ReservationTable reservationTable = new ReservationTable(saved.getId(), assignedTable.getId());
+
         reservationTableRepository.save(reservationTable);
 
+        // Mail goes out only after this transaction commits (see EmailEventListener).
+        // Logged-in user: their account address. Guest: the optional email from the form.
+        String recipient = user != null ? user.getEmail() : blankToNull(request.email());
+        events.publishEvent(new BookingConfirmedEvent(saved.getId(), recipient));
+
         return TableReservationResponse.from(saved, areaLabel, assignedTable);
+
     }
 
     @Transactional(readOnly = true)

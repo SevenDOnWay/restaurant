@@ -1,6 +1,5 @@
 package org.example.backend.pos.service;
 
-import org.example.backend.kitchen.KitchenSseService;
 import org.example.backend.pos.dto.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,115 +28,9 @@ public class PosService {
     private static final Set<String> PAYMENT_METHODS = Set.of("CASH", "CARD", "BANK_TRANSFER", "E_WALLET");
 
     private final JdbcTemplate jdbcTemplate;
-    private final KitchenSseService kitchenSseService;
 
-    public PosService(JdbcTemplate jdbcTemplate, KitchenSseService kitchenSseService) {
+    public PosService(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
-        this.kitchenSseService = kitchenSseService;
-    }
-
-    /** Opens a dine-in order for a table, or adds dishes to the order that is already open. */
-    @Transactional
-    public TableOrderResponse createOrder(CreateOrderRequest request, String userEmail) {
-        // Locking the table row stops two cashiers from opening two orders for one table.
-        List<Map<String, Object>> tables = jdbcTemplate.queryForList(
-            "SELECT capacity, status FROM restaurant_tables WHERE id = ? AND deleted_at IS NULL AND is_active = true FOR UPDATE",
-            request.tableId()
-        );
-        if (tables.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Table not found");
-        }
-        String tableStatus = String.valueOf(tables.get(0).get("status")).toUpperCase();
-        if (Set.of("OUT_OF_SERVICE", "CLEANING", "DIRTY").contains(tableStatus)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Table is out of service");
-        }
-        int capacity = ((Number) tables.get(0).get("capacity")).intValue();
-        if (request.guestCount() > capacity) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This table seats at most " + capacity + " guests");
-        }
-
-        List<NewLine> lines = new ArrayList<>();
-        BigDecimal added = BigDecimal.ZERO;
-        for (CreateOrderRequest.Item item : request.items()) {
-            List<BigDecimal> prices = jdbcTemplate.query(
-                "SELECT price FROM menu_items WHERE id = ? AND is_active = true AND is_available = true AND deleted_at IS NULL",
-                (rs, rowNum) -> rs.getBigDecimal("price"),
-                item.menuItemId()
-            );
-            if (prices.isEmpty()) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "A selected dish is no longer available");
-            }
-            BigDecimal lineTotal = prices.get(0).multiply(BigDecimal.valueOf(item.quantity()));
-            lines.add(new NewLine(item.menuItemId(), item.quantity(), prices.get(0), lineTotal));
-            added = added.add(lineTotal);
-        }
-        BigDecimal addedTax = added.multiply(TAX_RATE).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal addedTotal = added.add(addedTax);
-
-        Long userId = findUserId(userEmail);
-        List<Long> openOrders = jdbcTemplate.query(
-            "SELECT id FROM orders WHERE table_id = ? AND payment_status = 'UNPAID' AND status NOT IN ('CANCELLED', 'COMPLETED') ORDER BY ordered_at ASC LIMIT 1 FOR UPDATE",
-            (rs, rowNum) -> rs.getLong("id"),
-            request.tableId()
-        );
-
-        Long orderId;
-        if (openOrders.isEmpty()) {
-            orderId = insertRow("orders", true,
-                col("order_code", nextCode("orders", "order_code", "ORD")),
-                col("table_id", request.tableId()),
-                raw("order_type", "'DINE_IN'"),
-                raw("status", "'PENDING'"),
-                raw("payment_status", "'UNPAID'"),
-                col("guest_count", request.guestCount()),
-                col("subtotal", added),
-                col("tax_amount", addedTax),
-                col("total_amount", addedTotal),
-                raw("ordered_at", "NOW()"),
-                raw("created_at", "NOW()"),
-                raw("updated_at", "NOW()"),
-                col("created_by", userId),
-                col("updated_by", userId)
-            );
-        } else {
-            orderId = openOrders.get(0);
-            // Amounts are added on top, so any discount already on the order is kept.
-            updateRow("orders", "id = ?", orderId,
-                col("guest_count", request.guestCount()),
-                add("subtotal", added),
-                add("tax_amount", addedTax),
-                add("total_amount", addedTotal),
-                raw("updated_at", "NOW()"),
-                col("updated_by", userId)
-            );
-        }
-
-        for (NewLine line : lines) {
-            insertRow("order_items", false,
-                col("order_id", orderId),
-                col("menu_item_id", line.menuItemId()),
-                col("quantity", line.quantity()),
-                col("unit_price", line.unitPrice()),
-                col("line_total", line.lineTotal()),
-                raw("created_at", "NOW()"),
-                raw("updated_at", "NOW()")
-            );
-        }
-
-        jdbcTemplate.update(
-            "UPDATE restaurant_tables SET status = 'OCCUPIED', updated_at = NOW() WHERE id = ?",
-            request.tableId()
-        );
-
-        // Notify the kitchen only once the order is really saved.
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                kitchenSseService.broadcastTickets();
-            }
-        });
-
-        return new TableOrderResponse(String.valueOf(orderId), getTables(), getUnpaidOrders());
     }
 
     public List<TableDto> getTables() {
@@ -197,15 +90,15 @@ public class PosService {
             }
 
             return new TableDto(
-                id,
-                tableNumber,
-                capacity,
-                zone,
-                status,
-                currentGuests,
-                seatedAt,
-                currentOrderTotal,
-                unpaidOrderId
+                    id,
+                    tableNumber,
+                    capacity,
+                    zone,
+                    status,
+                    currentGuests,
+                    seatedAt,
+                    currentOrderTotal,
+                    unpaidOrderId
             );
         });
     }
@@ -220,9 +113,9 @@ public class PosService {
         };
 
         jdbcTemplate.update(
-            "UPDATE restaurant_tables SET status = ?, updated_at = NOW() WHERE id = ?",
-            dbStatus,
-            tableId
+                "UPDATE restaurant_tables SET status = ?, updated_at = NOW() WHERE id = ?",
+                dbStatus,
+                tableId
         );
         return getTables();
     }
@@ -265,15 +158,15 @@ public class PosService {
             }
 
             return new ReservationDto(
-                id,
-                contactName,
-                phone,
-                time != null ? time : "12:00",
-                date != null ? date : "2026-11-08",
-                partySize,
-                zone,
-                tableNumber,
-                status
+                    id,
+                    contactName,
+                    phone,
+                    time != null ? time : "12:00",
+                    date != null ? date : "2026-11-08",
+                    partySize,
+                    zone,
+                    tableNumber,
+                    status
             );
         });
     }
@@ -281,9 +174,9 @@ public class PosService {
     @Transactional
     public SeatReservationResponse seatReservation(Long resId, String tableNumber) {
         List<Long> tableIds = jdbcTemplate.query(
-            "SELECT id FROM restaurant_tables WHERE table_number = ? LIMIT 1",
-            (rs, rowNum) -> rs.getLong("id"),
-            tableNumber
+                "SELECT id FROM restaurant_tables WHERE table_number = ? LIMIT 1",
+                (rs, rowNum) -> rs.getLong("id"),
+                tableNumber
         );
 
         Long tableId = tableIds.isEmpty() ? null : tableIds.get(0);
@@ -341,20 +234,20 @@ public class PosService {
             """;
 
             List<OrderItemDto> items = jdbcTemplate.query(itemsSql, (rs, rowNum) -> new OrderItemDto(
-                rs.getString("dish_name"),
-                rs.getInt("quantity"),
-                rs.getDouble("unit_price")
+                    rs.getString("dish_name"),
+                    rs.getInt("quantity"),
+                    rs.getDouble("unit_price")
             ), orderId);
 
             results.add(new UnpaidOrderDto(
-                String.valueOf(orderId),
-                tableNumber,
-                openedAt != null ? openedAt : "12:00",
-                items,
-                subtotal,
-                tax,
-                total,
-                waiterName
+                    String.valueOf(orderId),
+                    tableNumber,
+                    openedAt != null ? openedAt : "12:00",
+                    items,
+                    subtotal,
+                    tax,
+                    total,
+                    waiterName
             ));
         }
 
@@ -370,17 +263,14 @@ public class PosService {
 
         // The row lock makes a second payment wait, then fail the PAID check below.
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-            "SELECT total_amount, table_id, status, payment_status FROM orders WHERE id = ? FOR UPDATE",
+            "SELECT id, total_amount, table_id FROM orders WHERE id = ?",
             orderId
         );
-        if (rows.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
-        }
-        Map<String, Object> order = rows.get(0);
-        if (!"UNPAID".equals(String.valueOf(order.get("payment_status")))
-                || Set.of("CANCELLED", "COMPLETED").contains(String.valueOf(order.get("status")))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is already closed");
-        }
+
+        if (!rows.isEmpty()) {
+            Map<String, Object> order = rows.get(0);
+            BigDecimal total = (BigDecimal) order.get("total_amount");
+            Long tableId = order.get("table_id") != null ? ((Number) order.get("table_id")).longValue() : null;
 
         BigDecimal total = order.get("total_amount") != null ? (BigDecimal) order.get("total_amount") : BigDecimal.ZERO;
         BigDecimal received = "CASH".equals(paymentMethod) && amountReceived != null ? amountReceived : total;
@@ -388,91 +278,38 @@ public class PosService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount received is less than the total");
         }
 
-        String paymentCode = nextCode("payments", "payment_code", "PAY");
-        insertRow("payments", false,
-            col("payment_code", paymentCode),
-            col("order_id", orderId),
-            col("method", paymentMethod),
-            col("amount", total),
-            col("amount_received", received),
-            col("change_amount", received.subtract(total)),
-            raw("status", "'COMPLETED'"),
-            col("transaction_ref", "TX-" + UUID.randomUUID()),
-            raw("paid_at", "NOW()"),
-            raw("created_at", "NOW()"),
-            raw("updated_at", "NOW()")
-        );
-
-        jdbcTemplate.update(
-            "UPDATE orders SET payment_status = 'PAID', status = 'COMPLETED', completed_at = NOW(), updated_at = NOW() WHERE id = ?",
-            orderId
-        );
-
-        Long tableId = order.get("table_id") != null ? ((Number) order.get("table_id")).longValue() : null;
-        if (tableId != null) {
             jdbcTemplate.update("""
-                UPDATE restaurant_tables SET status = 'AVAILABLE', updated_at = NOW()
-                WHERE id = ? AND NOT EXISTS (
-                    SELECT 1 FROM orders WHERE table_id = ? AND payment_status = 'UNPAID'
-                        AND status NOT IN ('CANCELLED', 'COMPLETED')
-                )
+                INSERT INTO payments (
+                    payment_code, order_id, method, amount, amount_received, 
+                    change_amount, status, paid_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, 0, 'COMPLETED', NOW(), NOW(), NOW())
             """,
-                tableId, tableId
+                paymentCode,
+                orderId,
+                paymentMethod,
+                total != null ? total : BigDecimal.ZERO,
+                total != null ? total : BigDecimal.ZERO
             );
-        }
 
-        return new PayOrderResponse(getUnpaidOrders(), getTables());
-    }
+            jdbcTemplate.update(
+                "UPDATE orders SET payment_status = 'PAID', status = 'COMPLETED', completed_at = NOW(), updated_at = NOW() WHERE id = ?",
+                orderId
+            );
 
-    /**
-     * Next daily code such as PAY-20261201-0001. The advisory lock is held until the
-     * transaction ends, so two requests cannot get the same number.
-     * Table and column names are constants from this class, never user input.
-     */
-    private String nextCode(String table, String column, String type) {
-        String prefix = type + "-" + LocalDate.now(RESTAURANT_ZONE).format(DateTimeFormatter.BASIC_ISO_DATE) + "-";
-        jdbcTemplate.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))", prefix);
-        Integer last = jdbcTemplate.queryForObject(
-            "SELECT COALESCE(MAX(CAST(SUBSTRING(" + column + " FROM '[0-9]+$') AS INTEGER)), 0) FROM " + table
-                + " WHERE " + column + " LIKE ?",
-            Integer.class,
-            prefix + "%"
-        );
-        return String.format("%s%04d", prefix, (last == null ? 0 : last) + 1);
-    }
-
-    private Long findUserId(String email) {
-        List<Long> ids = jdbcTemplate.query(
-            "SELECT id FROM users WHERE email = ?",
-            (rs, rowNum) -> rs.getLong("id"),
-            email
-        );
-        return ids.isEmpty() ? null : ids.get(0);
-    }
-
-    // ---- Generated-column safe writes -------------------------------------------------
-    // Columns the database computes itself (GENERATED ALWAYS) cannot be written, so they are skipped.
-
-    private record Col(String name, String expr, Object arg, boolean hasArg) {}
-
-    private static Col col(String name, Object value) { return new Col(name, "?", value, true); }
-    private static Col raw(String name, String expr) { return new Col(name, expr, null, false); }
-    private static Col add(String name, Object value) { return new Col(name, name + " + ?", value, true); }
-
-    private final Map<String, Set<String>> generatedCache = new java.util.concurrent.ConcurrentHashMap<>();
-
-    private Set<String> generatedColumns(String table) {
-        return generatedCache.computeIfAbsent(table, t -> Set.copyOf(jdbcTemplate.queryForList(
-            "SELECT column_name FROM information_schema.columns "
-                + "WHERE table_schema = current_schema() AND table_name = ? AND is_generated = 'ALWAYS'",
-            String.class, t)));
-    }
-
-    private List<Col> writable(String table, Col... cols) {
-        Set<String> generated = generatedColumns(table);
-        List<Col> result = new ArrayList<>();
-        for (Col c : cols) {
-            if (!generated.contains(c.name())) result.add(c);
+            if (tableId != null) {
+                Integer remainingUnpaid = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM orders WHERE table_id = ? AND payment_status = 'UNPAID' AND id != ? AND status NOT IN ('CANCELLED', 'COMPLETED')",
+                    Integer.class,
+                    tableId,
+                    orderId
+                );
+                if (remainingUnpaid == null || remainingUnpaid == 0) {
+                    jdbcTemplate.update(
+                        "UPDATE restaurant_tables SET status = 'AVAILABLE', updated_at = NOW() WHERE id = ?",
+                        tableId
+                    );
+                }
+            }
         }
         return result;
     }

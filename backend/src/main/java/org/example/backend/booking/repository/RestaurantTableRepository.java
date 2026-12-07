@@ -21,20 +21,21 @@ public interface RestaurantTableRepository extends JpaRepository<RestaurantTable
             Integer capacity
     );
 
+
     @Query("""
-        SELECT t FROM RestaurantTable t
-        WHERE t.isActive = true
-          AND t.capacity >= :capacity
-          AND (:zone IS NULL OR UPPER(t.zone) = UPPER(:zone))
-          AND t.id NOT IN (
-              SELECT rt.tableId FROM ReservationTable rt
-              JOIN Reservation r ON rt.reservationId = r.id
-              WHERE r.status NOT IN :excludedStatuses
-                AND r.startTime < :endTime
-                AND r.endTime > :startTime
-          )
-        ORDER BY t.capacity ASC, t.tableNumber ASC
-    """)
+    SELECT t FROM RestaurantTable t
+    WHERE t.isActive = true
+      AND t.capacity >= :capacity
+      AND (:zone IS NULL OR t.zone = :zone)
+      AND t.id NOT IN (
+          SELECT rt.tableId FROM ReservationTable rt
+          JOIN Reservation r ON rt.reservationId = r.id
+          WHERE r.status NOT IN :excludedStatuses
+            AND r.startTime < :endTime
+            AND r.endTime > :startTime
+      )
+    ORDER BY t.capacity ASC, t.tableNumber ASC
+""")
     List<RestaurantTable> findAvailableTablesExcluding(
             @Param("zone") String zone,
             @Param("capacity") Integer capacity,
@@ -43,10 +44,20 @@ public interface RestaurantTableRepository extends JpaRepository<RestaurantTable
             @Param("excludedStatuses") List<BookingStatus> excludedStatuses
     );
 
+
     /** Tables free for the whole slot: a cancelled or no-show reservation does not block a table. */
     default List<RestaurantTable> findAvailableTables(
-            String zone, Integer capacity, OffsetDateTime startTime, OffsetDateTime endTime) {
-        return findAvailableTablesExcluding(zone, capacity, startTime, endTime,
-                List.of(BookingStatus.CANCELLED, BookingStatus.NO_SHOW));
+            String zone,
+            Integer capacity,
+            OffsetDateTime startTime,
+            OffsetDateTime endTime) {
+
+        return findAvailableTablesExcluding(
+                zone,
+                capacity,
+                startTime,
+                endTime,
+                List.of(BookingStatus.CANCELLED, BookingStatus.NO_SHOW)
+        );
     }
-}
+    }
