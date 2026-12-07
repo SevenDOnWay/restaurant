@@ -65,7 +65,7 @@ public class AppErrorController implements ErrorController {
     }
 
     public static boolean isApiRequest(HttpServletRequest request, String path) {
-        if (path != null && (path.startsWith("/api/") || path.equals("/api"))) {
+        if (path != null && (path.startsWith("/api/") || path.equals("/api") || path.startsWith("/v3/api-docs"))) {
             return true;
         }
         String accept = request.getHeader(HttpHeaders.ACCEPT);
