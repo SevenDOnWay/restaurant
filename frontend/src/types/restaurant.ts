@@ -77,6 +77,9 @@ export type UnpaidOrder = {
   tax: number
   total: number
   waiterName: string
+  status: string
+  /** False once the kitchen has started the order. */
+  cancellable: boolean
 }
 
 export type KitchenItemStatus = 'QUEUED' | 'COOKING' | 'READY'

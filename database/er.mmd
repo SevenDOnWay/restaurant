@@ -1,0 +1,370 @@
+erDiagram
+    %% Relationships (created_by / updated_by audit links to users are omitted)
+    carts ||--o{ cart_items : "cart_id"
+    categories |o--o{ categories : "parent: parent_category_id"
+    categories ||--o{ menu_items : "category_id"
+    ingredients ||--o{ menu_item_ingredients : "ingredient_id"
+    menu_items ||--o{ cart_items : "menu_item_id"
+    menu_items ||--o{ menu_item_ingredients : "menu_item_id"
+    menu_items ||--o{ order_items : "menu_item_id"
+    order_items ||--o| reviews : "order_item_id"
+    orders |o--o| carts : "order_id"
+    orders ||--o| order_deliveries : "order_id"
+    orders ||--o{ order_items : "order_id"
+    orders ||--o{ payments : "order_id"
+    permissions ||--o{ role_permissions : "permission_id"
+    reservations |o--o{ orders : "reservation_id"
+    reservations ||--o{ reservation_tables : "reservation_id"
+    restaurant_tables |o--o{ orders : "table_id"
+    restaurant_tables ||--o{ reservation_tables : "table_id"
+    roles ||--o{ role_permissions : "role_id"
+    roles ||--o{ users : "role_id"
+    suppliers |o--o{ ingredients : "supplier_id"
+    users ||--o{ carts : "customer_id"
+    users ||--o| customer_profiles : "user_id"
+    users |o--o{ order_items : "cook_id"
+    users |o--o{ orders : "cashier_id"
+    users |o--o{ orders : "customer_id"
+    users |o--o{ payments : "received_by"
+    users ||--o{ refresh_tokens : "user_id"
+    users |o--o{ reservations : "customer_id"
+    users |o--o{ role_permissions : "granted_by"
+    users ||--o| staff_profiles : "user_id"
+
+    %% Mapped in JPA (@ManyToOne) but NOT enforced by a foreign key in the database
+    delivery_orders ||..o{ delivery_order_items : "order_id (no DB FK)"
+    ingredients ||..o{ inventory_transactions : "ingredient_id (no DB FK)"
+
+    cart_items {
+        bigint cart_id PK,FK
+        bigint menu_item_id PK,FK
+        smallint quantity
+        varchar note "nullable"
+        timestamptz added_at
+        timestamptz updated_at
+    }
+    carts {
+        bigint id PK
+        bigint customer_id FK
+        varchar order_type
+        varchar status
+        varchar note "nullable"
+        bigint order_id FK,UK
+        timestamptz checked_out_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    categories {
+        bigint id PK
+        varchar name
+        varchar slug
+        varchar description "nullable"
+        bigint parent_category_id FK
+        integer display_order
+        varchar image_url "nullable"
+        boolean is_active
+        timestamptz deleted_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    customer_profiles {
+        bigint user_id PK,FK
+        date date_of_birth "nullable"
+        varchar default_address "nullable"
+        integer loyalty_points
+        varchar dietary_note "nullable"
+        boolean marketing_opt_in
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    delivery_order_items {
+        bigint id PK
+        bigint line_total
+        varchar product_name
+        integer quantity
+        bigint unit_price
+        bigint order_id "ref delivery_orders, no DB FK"
+    }
+    delivery_orders {
+        bigint id PK
+        varchar address
+        timestamp created_at
+        varchar customer_name
+        varchar note "nullable"
+        varchar phone
+        varchar status
+        bigint total_amount
+    }
+    ingredients {
+        bigint id PK
+        varchar name
+        varchar unit
+        numeric stock_quantity
+        numeric reorder_level
+        numeric cost_per_unit
+        bigint supplier_id FK
+        timestamptz last_restocked_at "nullable"
+        boolean is_active
+        timestamptz deleted_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+        varchar category "nullable"
+        varchar sku "nullable"
+    }
+    inventory_transactions {
+        bigint id PK
+        timestamp created_at
+        bigint created_by "nullable"
+        varchar note "nullable"
+        numeric quantity_after
+        numeric quantity_change
+        varchar type
+        bigint ingredient_id "ref ingredients, no DB FK"
+    }
+    menu_item_ingredients {
+        bigint menu_item_id PK,FK
+        bigint ingredient_id PK,FK
+        numeric quantity_required
+        varchar unit
+        boolean is_optional
+        timestamptz created_at
+    }
+    menu_items {
+        bigint id PK
+        varchar sku
+        varchar name
+        varchar description "nullable"
+        bigint category_id FK
+        numeric price
+        numeric cost_price
+        integer preparation_time_minutes
+        integer calories "nullable"
+        boolean is_vegetarian
+        boolean is_spicy
+        smallint spice_level
+        boolean is_available
+        varchar image_url "nullable"
+        boolean is_active
+        timestamptz deleted_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+        smallint advance_order_hours
+    }
+    order_deliveries {
+        bigint order_id PK,FK
+        varchar recipient_name
+        varchar recipient_phone
+        varchar delivery_address
+        varchar shipper_name "nullable"
+        timestamptz estimated_delivery_at "nullable"
+        timestamptz delivered_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    order_items {
+        bigint id PK
+        bigint order_id FK
+        bigint menu_item_id FK
+        smallint quantity
+        numeric unit_price
+        numeric line_total "nullable"
+        varchar kitchen_status
+        bigint cook_id FK
+        varchar note "nullable"
+        timestamptz started_at "nullable"
+        timestamptz ready_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    orders {
+        bigint id PK
+        varchar order_code UK
+        varchar order_type
+        varchar status
+        varchar payment_status
+        bigint customer_id FK
+        bigint cashier_id FK
+        bigint table_id FK
+        bigint reservation_id FK
+        smallint guest_count "nullable"
+        numeric subtotal
+        numeric tax_rate
+        numeric tax_amount "nullable"
+        numeric discount_amount
+        numeric total_amount "nullable"
+        varchar note "nullable"
+        timestamptz ordered_at
+        timestamptz completed_at "nullable"
+        timestamptz cancelled_at "nullable"
+        varchar cancel_reason "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    payments {
+        bigint id PK
+        varchar payment_code UK
+        bigint order_id FK
+        varchar method
+        numeric amount
+        numeric amount_received
+        numeric change_amount "nullable"
+        varchar status
+        varchar transaction_ref "nullable"
+        bigint received_by FK
+        timestamptz paid_at "nullable"
+        timestamptz refunded_at "nullable"
+        varchar note "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    permissions {
+        bigint id PK
+        varchar code UK
+        varchar module
+        varchar description
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    refresh_tokens {
+        bigint id PK
+        timestamp created_at
+        timestamp expires_at
+        boolean revoked
+        varchar token_hash UK
+        bigint user_id FK
+    }
+    reservation_tables {
+        bigint reservation_id PK,FK
+        bigint table_id PK,FK
+        timestamptz created_at
+    }
+    reservations {
+        bigint id PK
+        varchar reservation_code UK
+        bigint customer_id FK
+        varchar contact_name
+        varchar contact_phone
+        smallint party_size
+        timestamptz start_time
+        timestamptz end_time
+        varchar status
+        varchar special_request "nullable"
+        numeric deposit_amount
+        timestamptz cancelled_at "nullable"
+        varchar cancel_reason "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    restaurant_tables {
+        bigint id PK
+        varchar table_number
+        smallint capacity
+        varchar zone
+        smallint floor
+        varchar status
+        boolean has_power_outlet
+        boolean is_wheelchair_accessible
+        varchar note "nullable"
+        boolean is_active
+        timestamptz deleted_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    reviews {
+        bigint id PK
+        bigint order_item_id FK,UK
+        smallint rating
+        varchar comment "nullable"
+        boolean is_visible
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    role_permissions {
+        bigint role_id PK,FK
+        bigint permission_id PK,FK
+        timestamptz granted_at
+        bigint granted_by FK
+    }
+    roles {
+        bigint id PK
+        varchar name UK
+        varchar display_name
+        varchar description "nullable"
+        boolean is_staff
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    staff_profiles {
+        bigint user_id PK,FK
+        varchar employee_code UK
+        date hire_date
+        varchar employment_type
+        numeric monthly_salary
+        varchar emergency_contact_name "nullable"
+        varchar emergency_contact_phone "nullable"
+        date termination_date "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    suppliers {
+        bigint id PK
+        varchar name
+        varchar contact_person "nullable"
+        varchar phone
+        varchar email "nullable"
+        varchar address "nullable"
+        boolean is_active
+        timestamptz deleted_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
+    users {
+        bigint id PK
+        bigint role_id FK
+        varchar username
+        varchar email
+        varchar password_hash
+        varchar full_name
+        varchar phone "nullable"
+        varchar avatar_url "nullable"
+        timestamptz last_login_at "nullable"
+        boolean is_active
+        timestamptz deleted_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint created_by FK
+        bigint updated_by FK
+    }
