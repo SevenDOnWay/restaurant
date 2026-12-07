@@ -86,6 +86,27 @@ class OpenApiDocsTests {
     }
 
     @Test
+    void bookingErrorsUseTheBookingHandlersShape() throws Exception {
+        String reserve = "$.paths['/api/bookings'].post.responses";
+        String ref = ".content['application/json'].schema['$ref']";
+        mockMvc.perform(get("/v3/api-docs/0-all").header("Authorization", admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas", hasKey("BookingError")))
+                // 400 comes from BookingExceptionHandler
+                .andExpect(jsonPath(reserve + "['400']" + ref).value("#/components/schemas/BookingError"))
+                // 409 (slot full) is a ResponseStatusException -> shared handler
+                .andExpect(jsonPath(reserve + "['409']" + ref).value("#/components/schemas/ApiError"))
+                // other modules keep the shared shape
+                .andExpect(jsonPath("$.paths['/api/pos/orders'].post.responses['400']" + ref)
+                        .value("#/components/schemas/ApiError"))
+                // declared error codes must not show the success type (springdoc's default)
+                .andExpect(jsonPath("$.paths['/api/pos/orders/{id}/cancel'].post.responses['409']" + ref)
+                        .value("#/components/schemas/ApiError"))
+                .andExpect(jsonPath("$.paths['/api/pos/orders/{id}/cancel'].post.responses['200']" + ref)
+                        .value("#/components/schemas/PayOrderResponse"));
+    }
+
+    @Test
     void everyGroupIsServed() throws Exception {
         for (String group : new String[]{"0-all", "1-public", "2-customer", "3-operations", "4-back-office", "5-admin"}) {
             mockMvc.perform(get("/v3/api-docs/" + group).header("Authorization", admin())).andExpect(status().isOk());

@@ -102,7 +102,9 @@ public class SecurityConfig {
 						// API map: the Swagger UI page and its static files load for anyone, but the spec
 						// (the list of endpoints) is ADMIN/MANAGER only unless app.api-docs.public=true
 						.requestMatchers("/swagger-ui.html", "/swagger-ui/**").permitAll()
-						.requestMatchers("/v3/api-docs/**").access(apiDocsPublic
+						// JSON and YAML forms, whole spec and per group (/v3/api-docs.yaml is not under /v3/api-docs/)
+						.requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml", "/v3/api-docs.yaml/**")
+						.access(apiDocsPublic
 								? (authentication, context) -> new AuthorizationDecision(true)
 								: AuthorityAuthorizationManager.hasAnyRole("ADMIN", "MANAGER"))
 						// Public Auth endpoints

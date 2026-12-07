@@ -34,6 +34,9 @@ public class OpenApiConfig {
 
     static final String BEARER = "bearerAuth";
     private static final String ERROR_SCHEMA = "ApiError";
+    private static final String BOOKING_ERROR_SCHEMA = "BookingError";
+    /** BookingExceptionHandler formats these codes for /api/bookings with its own body. */
+    private static final java.util.Set<String> BOOKING_HANDLER_CODES = java.util.Set.of("400", "404");
 
     private static final String DESCRIPTION = """
             REST API of the Restaurant Management System. This map is for ADMIN and MANAGER users
@@ -124,6 +127,7 @@ public class OpenApiConfig {
     /**
      * Documents the shared error body once: registers the ApiError schema and adds the standard
      * error responses to every operation (401/403 only where a login is required).
+     * /api/bookings is the exception for 400/404: BookingExceptionHandler returns BookingError there.
      */
     @Bean
     public GlobalOpenApiCustomizer standardErrorResponses() {
@@ -132,20 +136,23 @@ public class OpenApiConfig {
             openApi.setComponents(components);
             Map<String, Schema> schemas = ModelConverters.getInstance().read(ApiErrorDoc.class);
             schemas.forEach(components::addSchemas);
+            ModelConverters.getInstance().read(BookingErrorDoc.class).forEach(components::addSchemas);
 
             if (openApi.getPaths() == null) return;
-            openApi.getPaths().values().forEach(path -> path.readOperations().forEach(op -> {
+            openApi.getPaths().forEach((url, path) -> path.readOperations().forEach(op -> {
+                boolean booking = url.startsWith("/api/bookings");
                 boolean secured = op.getSecurity() == null || !op.getSecurity().isEmpty();
                 addError(op, "400", "Invalid request or validation failed");
                 if (secured) {
                     addError(op, "401", "Missing, invalid or expired access token");
                     addError(op, "403", "Your role is not allowed to use this endpoint");
                 }
-                // Responses declared on the controller (404, 409 …) get the shared body too
+                // Every 4xx gets its error body. Always overwrite: springdoc fills @ApiResponse codes
+                // declared on the controller (404, 409 …) with the method's success type.
                 op.getResponses().forEach((code, response) -> {
-                    if (code.startsWith("4") && response.getContent() == null) {
-                        response.setContent(errorContent());
-                    }
+                    if (!code.startsWith("4")) return;
+                    boolean bookingHandler = booking && BOOKING_HANDLER_CODES.contains(code);
+                    response.setContent(errorContent(bookingHandler ? BOOKING_ERROR_SCHEMA : ERROR_SCHEMA));
                 });
             }));
         };
@@ -154,12 +161,12 @@ public class OpenApiConfig {
     private static void addError(Operation op, String code, String description) {
         ApiResponses responses = op.getResponses();
         if (responses != null && !responses.containsKey(code)) {
-            responses.addApiResponse(code, new ApiResponse().description(description).content(errorContent()));
+            responses.addApiResponse(code, new ApiResponse().description(description));
         }
     }
 
-    private static Content errorContent() {
+    private static Content errorContent(String schemaName) {
         return new Content().addMediaType("application/json",
-                new MediaType().schema(new Schema<>().$ref("#/components/schemas/" + ERROR_SCHEMA)));
+                new MediaType().schema(new Schema<>().$ref("#/components/schemas/" + schemaName)));
     }
 }
