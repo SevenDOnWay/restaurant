@@ -102,7 +102,7 @@ public class KitchenService {
     @Transactional
     public List<KitchenTicketDto> advanceItemStatus(Long itemId, String userEmail) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT order_id, kitchen_status FROM order_items WHERE id = ?",
+                "SELECT order_id FROM order_items WHERE id = ?",
                 itemId
         );
         if (rows.isEmpty()) {
@@ -110,7 +110,13 @@ public class KitchenService {
         }
 
         Long orderId = ((Number) rows.get(0).get("order_id")).longValue();
-        String current = (String) rows.get(0).get("kitchen_status");
+        // Order lock first (lock order: orders -> order_items), so this waits for a running cancel
+        lockOrderForKitchen(orderId);
+        String current = jdbcTemplate.queryForObject(
+                "SELECT kitchen_status FROM order_items WHERE id = ? FOR UPDATE",
+                String.class,
+                itemId
+        );
         Long cookId = resolveCookId(userEmail);
 
         if ("QUEUED".equalsIgnoreCase(current)) {
@@ -134,14 +140,7 @@ public class KitchenService {
 
     @Transactional
     public List<KitchenTicketDto> bumpTicket(Long orderId, String userEmail) {
-        Integer exists = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM orders WHERE id = ?",
-                Integer.class,
-                orderId
-        );
-        if (exists == null || exists == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
-        }
+        lockOrderForKitchen(orderId);
 
         Long cookId = resolveCookId(userEmail);
         Integer unreadyCount = jdbcTemplate.queryForObject(
@@ -175,6 +174,25 @@ public class KitchenService {
         return updated;
     }
 
+    /**
+     * Locks the order row before its items are changed. OrderWorkflow.cancel holds the same lock
+     * while it checks that no item has started, so a cook and a cashier cannot both win:
+     * whoever comes second waits, then sees the other's result (409 here if it was cancelled).
+     */
+    private void lockOrderForKitchen(Long orderId) {
+        List<String> status = jdbcTemplate.queryForList(
+                "SELECT status FROM orders WHERE id = ? FOR UPDATE",
+                String.class,
+                orderId
+        );
+        if (status.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
+        }
+        if ("CANCELLED".equals(status.get(0))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This order was cancelled");
+        }
+    }
+
     public void notifyOrderChangedAfterCommit() {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -201,7 +219,11 @@ public class KitchenService {
         }
     }
 
-    private void syncOrderStatus(Long orderId) {
+    /**
+     * Derives PREPARING / READY from the order's items. The status guards in the SQL below
+     * follow the transition table in org.example.backend.order.OrderTransitions.
+     */
+    public void syncOrderStatus(Long orderId) {
         Map<String, Object> counts = jdbcTemplate.queryForMap("""
             SELECT
                 COUNT(*) FILTER (WHERE kitchen_status IN ('QUEUED', 'COOKING')) AS pending_cnt,

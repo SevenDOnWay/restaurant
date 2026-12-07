@@ -10,5 +10,8 @@ public record UnpaidOrderDto(
     double subtotal,
     double tax,
     double total,
-    String waiterName
+    String waiterName,
+    String status,
+    /** True while the kitchen has not started the order (see OrderTransitions). */
+    boolean cancellable
 ) {}

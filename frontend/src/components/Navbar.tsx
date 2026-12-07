@@ -3,6 +3,7 @@ import { NavLink, Link } from 'react-router-dom'
 import { useAuth, type User, type UserRole } from '../auth-context'
 import { useCart } from '../cart-context'
 import ExperimentalModal, { type ExperimentalMode } from './ExperimentalModal'
+import { openApiMap } from '../services/apiDocsService'
 
 type Props = {
   user?: User | null
@@ -22,6 +23,8 @@ export default function Navbar({ onLogin }: Props) {
 
   const currentRole: UserRole = user?.role || 'CUSTOMER'
   const isStaff = user && ['ADMIN', 'MANAGER', 'CASHIER', 'COOK'].includes(currentRole)
+  // The backend enforces this too: /v3/api-docs is ADMIN/MANAGER only (SecurityConfig)
+  const canSeeApiMap = currentRole === 'ADMIN' || currentRole === 'MANAGER'
 
   // Close dropdowns on click outside
   useEffect(() => {
@@ -251,6 +254,23 @@ export default function Navbar({ onLogin }: Props) {
                       <span>Verify email</span>
                       <span className="experimental-tag">Experimental</span>
                     </button>
+
+                    {canSeeApiMap && (
+                      <button
+                        type="button"
+                        className="user-dropdown-item"
+                        title="Interactive map of every backend endpoint (Swagger UI), opens in a new tab"
+                        onClick={() => {
+                          setUserDropdownOpen(false)
+                          openApiMap().catch(() => {
+                            window.alert('Could not open the API map. Please log in again.')
+                          })
+                        }}
+                      >
+                        <span>API map</span>
+                        <span className="dropdown-item-hint" aria-hidden="true">Swagger ↗</span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="dropdown-divider" />

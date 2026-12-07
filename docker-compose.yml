@@ -1,0 +1,70 @@
+# Restaurant Management System — local Docker setup
+#
+# Two ways to run (pick one; both serve the app on http://localhost:8080):
+#
+#   1. App against the cloud database configured in .env (Neon):
+#        docker compose up --build
+#
+#   2. App against a local Postgres, created and seeded from database/*.sql:
+#        docker compose --profile local up --build app-local
+#      Reset the local database (re-runs schema + seed):
+#        docker compose --profile local down -v
+#
+# The image is the same one CI builds and Render deploys (see Dockerfile).
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: restaurant:local
+  environment: &app-env
+    PORT: "8080"
+    JAVA_OPTS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+  ports:
+    - "8080:8080"
+  restart: unless-stopped
+
+services:
+  # --- Option 1: Neon (credentials come from .env) ---------------------------
+  app:
+    <<: *app
+    env_file:
+      - path: .env
+        required: true
+
+  # --- Option 2: local Postgres -----------------------------------------------
+  db:
+    profiles: ["local"]
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: restaurant
+      POSTGRES_USER: restaurant
+      POSTGRES_PASSWORD: restaurant
+    ports:
+      - "5433:5432"   # 5433 on the host so it does not clash with a locally installed Postgres
+    volumes:
+      - db-data:/var/lib/postgresql
+      # Runs once, on an empty volume, in file-name order
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed-data.sql:/docker-entrypoint-initdb.d/02-seed-data.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U restaurant -d restaurant"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app-local:
+    <<: *app
+    profiles: ["local"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *app-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/restaurant
+      SPRING_DATASOURCE_USERNAME: restaurant
+      SPRING_DATASOURCE_PASSWORD: restaurant
+      APP_JWT_SECRET: local-dev-jwt-secret-that-is-at-least-32-characters
+
+volumes:
+  db-data:

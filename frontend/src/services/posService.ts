@@ -73,6 +73,15 @@ export async function payOrder(
   )
 }
 
+export async function cancelOrder(
+  orderId: string,
+): Promise<{ unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] }> {
+  return await api<{ unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] }>(
+    `/pos/orders/${orderId}/cancel`,
+    { method: 'POST' },
+  )
+}
+
 export async function resetPosData(): Promise<{
   tables: RestaurantTable[]
   reservations: ReservationItem[]

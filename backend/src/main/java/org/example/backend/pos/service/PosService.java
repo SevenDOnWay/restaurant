@@ -1,6 +1,9 @@
 package org.example.backend.pos.service;
 
 import org.example.backend.kitchen.service.KitchenService;
+import org.example.backend.order.OrderStatus;
+import org.example.backend.order.OrderTransitions;
+import org.example.backend.order.OrderWorkflow;
 import org.example.backend.pos.dto.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,10 +31,12 @@ public class PosService {
 
     private final JdbcTemplate jdbcTemplate;
     private final KitchenService kitchenService;
+    private final OrderWorkflow orderWorkflow;
 
-    public PosService(JdbcTemplate jdbcTemplate, KitchenService kitchenService) {
+    public PosService(JdbcTemplate jdbcTemplate, KitchenService kitchenService, OrderWorkflow orderWorkflow) {
         this.jdbcTemplate = jdbcTemplate;
         this.kitchenService = kitchenService;
+        this.orderWorkflow = orderWorkflow;
     }
 
     /** Opens a dine-in order for a table, or adds dishes to the order that is already open. */
@@ -302,7 +307,12 @@ public class PosService {
                 COALESCE(o.subtotal, 0) AS subtotal,
                 COALESCE(o.tax_amount, 0) AS tax_amount,
                 COALESCE(o.total_amount, 0) AS total_amount,
-                COALESCE(u.full_name, 'Floor Staff') AS waiter_name
+                COALESCE(u.full_name, 'Floor Staff') AS waiter_name,
+                o.status,
+                NOT EXISTS (
+                    SELECT 1 FROM order_items si
+                    WHERE si.order_id = o.id AND si.kitchen_status NOT IN ('QUEUED', 'CANCELLED')
+                ) AS kitchen_not_started
             FROM orders o
             LEFT JOIN restaurant_tables t ON o.table_id = t.id
             LEFT JOIN users u ON o.created_by = u.id
@@ -321,6 +331,9 @@ public class PosService {
             double tax = ((Number) row.get("tax_amount")).doubleValue();
             double total = ((Number) row.get("total_amount")).doubleValue();
             String waiterName = (String) row.get("waiter_name");
+            OrderStatus status = OrderStatus.from(row.get("status"));
+            boolean cancellable = Boolean.TRUE.equals(row.get("kitchen_not_started"))
+                && OrderTransitions.canTransition(status, OrderStatus.CANCELLED, null);
 
             String itemsSql = """
                 SELECT 
@@ -347,7 +360,9 @@ public class PosService {
                 subtotal,
                 tax,
                 total,
-                waiterName
+                waiterName,
+                status.name(),
+                cancellable
             ));
         }
 
@@ -361,15 +376,9 @@ public class PosService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid payment method");
         }
 
-        // The row lock makes a second payment wait, then fail the PAID check below.
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-            "SELECT total_amount, table_id, status, payment_status FROM orders WHERE id = ? FOR UPDATE",
-            orderId
-        );
-        if (rows.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
-        }
-        Map<String, Object> order = rows.get(0);
+        // Locks the table, then the order (same order as createOrder, so no deadlock).
+        // A second payment waits on the lock, then fails the PAID check below.
+        Map<String, Object> order = orderWorkflow.lockForUpdate(orderId);
         if (!"UNPAID".equals(String.valueOf(order.get("payment_status")))
                 || Set.of("CANCELLED", "COMPLETED").contains(String.valueOf(order.get("status")))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is already closed");
@@ -397,23 +406,19 @@ public class PosService {
         );
 
         jdbcTemplate.update(
-            "UPDATE orders SET payment_status = 'PAID', status = 'COMPLETED', completed_at = NOW(), updated_at = NOW() WHERE id = ?",
+            "UPDATE orders SET payment_status = 'PAID', updated_at = NOW() WHERE id = ?",
             orderId
         );
+        orderWorkflow.complete(orderId);
+        orderWorkflow.releaseTableIfFree(order.get("table_id"));
 
-        Long tableId = order.get("table_id") != null ? ((Number) order.get("table_id")).longValue() : null;
-        if (tableId != null) {
-            jdbcTemplate.update("""
-                UPDATE restaurant_tables SET status = 'AVAILABLE', updated_at = NOW()
-                WHERE id = ? AND NOT EXISTS (
-                    SELECT 1 FROM orders WHERE table_id = ? AND payment_status = 'UNPAID'
-                        AND status NOT IN ('CANCELLED', 'COMPLETED')
-                )
-            """,
-                tableId, tableId
-            );
-        }
+        return new PayOrderResponse(getUnpaidOrders(), getTables());
+    }
 
+    /** Cancels an order the kitchen has not started yet. */
+    @Transactional
+    public PayOrderResponse cancelOrder(Long orderId, String userEmail) {
+        orderWorkflow.cancel(orderId, findUserId(userEmail));
         return new PayOrderResponse(getUnpaidOrders(), getTables());
     }
 
