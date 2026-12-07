@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,6 +19,7 @@ import java.util.Map;
 import org.example.backend.kitchen.service.KitchenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
@@ -42,8 +44,12 @@ class OrderWorkflowTests {
         row.put("status", status);
         row.put("payment_status", paymentStatus);
         row.put("table_id", tableId);
-        when(jdbc.queryForList(startsWith("SELECT status, payment_status, table_id FROM orders"), eq(ORDER_ID)))
+        when(jdbc.queryForList(startsWith("SELECT status, payment_status, table_id"), eq(ORDER_ID)))
             .thenReturn(List.of(row));
+        // lockForUpdate reads table_id first, to lock the table before the order
+        Map<String, Object> peek = new HashMap<>();
+        peek.put("table_id", tableId);
+        when(jdbc.queryForList(startsWith("SELECT table_id FROM orders"), eq(ORDER_ID))).thenReturn(List.of(peek));
     }
 
     private void givenStartedItems(int count) {
@@ -98,6 +104,30 @@ class OrderWorkflowTests {
         assertConflict(() -> workflow.cancel(ORDER_ID, ACTOR_ID));
 
         verify(jdbc, never()).update(anyString(), any(Object[].class));
+    }
+
+    @Test
+    void cancelLocksTheTableBeforeTheOrder() {
+        // Same order as PosService.createOrder (table, then order), so the two cannot deadlock
+        givenOrder("PENDING", "UNPAID", 5L);
+        givenStartedItems(0);
+
+        workflow.cancel(ORDER_ID, ACTOR_ID);
+
+        InOrder locks = inOrder(jdbc);
+        locks.verify(jdbc).queryForList(contains("FROM restaurant_tables WHERE id = ? FOR UPDATE"), eq(5L));
+        locks.verify(jdbc).queryForList(contains("FROM orders WHERE id = ? FOR UPDATE"), eq(ORDER_ID));
+        locks.verify(jdbc).queryForObject(contains("FROM order_items"), eq(Integer.class), eq(ORDER_ID));
+    }
+
+    @Test
+    void lockForUpdateWithoutTableOnlyLocksTheOrder() {
+        givenOrder("CONFIRMED", "UNPAID", null);
+
+        workflow.lockForUpdate(ORDER_ID);
+
+        verify(jdbc, never()).queryForList(contains("restaurant_tables"), any(Object[].class));
+        verify(jdbc).queryForList(contains("FROM orders WHERE id = ? FOR UPDATE"), eq(ORDER_ID));
     }
 
     @Test

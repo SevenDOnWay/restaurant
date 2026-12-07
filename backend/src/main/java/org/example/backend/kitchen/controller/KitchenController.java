@@ -44,6 +44,7 @@ public class KitchenController {
     @Operation(summary = "Advance an item", description = "QUEUED -> COOKING -> READY. Returns all tickets.")
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "404", description = "Order item not found")
+    @ApiResponse(responseCode = "409", description = "The order was cancelled")
     @PatchMapping("/items/{itemId}/advance")
     public List<KitchenTicketDto> advanceItem(@PathVariable Long itemId, Authentication auth) {
         return kitchenService.advanceItemStatus(itemId, auth != null ? auth.getName() : null);
@@ -52,6 +53,7 @@ public class KitchenController {
     @Operation(summary = "Bump a ticket", description = "Marks every unfinished item of the order READY. Returns all tickets.")
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "404", description = "Order not found")
+    @ApiResponse(responseCode = "409", description = "The order was cancelled")
     @PostMapping("/tickets/{orderId}/bump")
     public List<KitchenTicketDto> bumpTicket(@PathVariable Long orderId, Authentication auth) {
         return kitchenService.bumpTicket(orderId, auth != null ? auth.getName() : null);

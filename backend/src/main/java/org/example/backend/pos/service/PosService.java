@@ -376,15 +376,9 @@ public class PosService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid payment method");
         }
 
-        // The row lock makes a second payment wait, then fail the PAID check below.
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-            "SELECT total_amount, table_id, status, payment_status FROM orders WHERE id = ? FOR UPDATE",
-            orderId
-        );
-        if (rows.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
-        }
-        Map<String, Object> order = rows.get(0);
+        // Locks the table, then the order (same order as createOrder, so no deadlock).
+        // A second payment waits on the lock, then fails the PAID check below.
+        Map<String, Object> order = orderWorkflow.lockForUpdate(orderId);
         if (!"UNPAID".equals(String.valueOf(order.get("payment_status")))
                 || Set.of("CANCELLED", "COMPLETED").contains(String.valueOf(order.get("status")))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is already closed");

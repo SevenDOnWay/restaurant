@@ -28,7 +28,7 @@ public class OrderWorkflow {
     /** Cancels an order the kitchen has not started yet, and frees its table. */
     @Transactional
     public void cancel(Long orderId, Long actorId) {
-        Map<String, Object> order = lockOrder(orderId);
+        Map<String, Object> order = lockForUpdate(orderId);
         OrderStatus current = OrderStatus.from(order.get("status"));
         OrderTransitions.requireTransition(current, OrderStatus.CANCELLED, (String) order.get("payment_status"));
 
@@ -56,7 +56,7 @@ public class OrderWorkflow {
         kitchenService.notifyOrderChangedAfterCommit();
     }
 
-    /** Closes a paid order. */
+    /** Closes a paid order. Call lockForUpdate first when the table is released in the same transaction. */
     @Transactional
     public void complete(Long orderId) {
         Map<String, Object> order = lockOrder(orderId);
@@ -92,9 +92,34 @@ public class OrderWorkflow {
         );
     }
 
+    /**
+     * Locks an order for a change that may also touch its table (cancel, pay), and returns
+     * status, payment_status, table_id and total_amount.
+     *
+     * <p>Lock order used across the app: {@code restaurant_tables -> orders -> order_items}.
+     * PosService.createOrder locks the table and then the order, and the kitchen locks the
+     * order before its items, so taking the locks in this order cannot deadlock with them.
+     * An order never moves to another table, so reading table_id before locking is safe.
+     */
+    @Transactional
+    public Map<String, Object> lockForUpdate(Long orderId) {
+        List<Map<String, Object>> peek = jdbcTemplate.queryForList(
+            "SELECT table_id FROM orders WHERE id = ?",
+            orderId
+        );
+        if (peek.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
+        }
+        Object tableId = peek.get(0).get("table_id");
+        if (tableId != null) {
+            jdbcTemplate.queryForList("SELECT id FROM restaurant_tables WHERE id = ? FOR UPDATE", tableId);
+        }
+        return lockOrder(orderId);
+    }
+
     private Map<String, Object> lockOrder(Long orderId) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-            "SELECT status, payment_status, table_id FROM orders WHERE id = ? FOR UPDATE",
+            "SELECT status, payment_status, table_id, total_amount FROM orders WHERE id = ? FOR UPDATE",
             orderId
         );
         if (rows.isEmpty()) {
