@@ -2,10 +2,12 @@ package org.example.backend.pos.service;
 
 import org.example.backend.kitchen.service.KitchenService;
 import org.example.backend.inventory.service.StockGuardService;
+import org.example.backend.notification.NotificationEvents.OrderPaidEvent;
 import org.example.backend.order.OrderStatus;
 import org.example.backend.order.OrderTransitions;
 import org.example.backend.order.OrderWorkflow;
 import org.example.backend.pos.dto.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -34,12 +36,15 @@ public class PosService {
     private final KitchenService kitchenService;
     private final OrderWorkflow orderWorkflow;
     private final StockGuardService stockGuard;
+    private final ApplicationEventPublisher events;
 
-    public PosService(JdbcTemplate jdbcTemplate, KitchenService kitchenService, OrderWorkflow orderWorkflow, StockGuardService stockGuard) {
+    public PosService(JdbcTemplate jdbcTemplate, KitchenService kitchenService, OrderWorkflow orderWorkflow,
+                      StockGuardService stockGuard, ApplicationEventPublisher events) {
         this.jdbcTemplate = jdbcTemplate;
         this.kitchenService = kitchenService;
         this.orderWorkflow = orderWorkflow;
         this.stockGuard = stockGuard;
+        this.events = events;
     }
 
     /** Opens a dine-in order for a table, or adds dishes to the order that is already open. */
@@ -418,6 +423,9 @@ public class PosService {
         );
         orderWorkflow.complete(orderId);
         orderWorkflow.releaseTableIfFree(order.get("table_id"));
+
+        // The receipt goes out only after this transaction commits (see EmailEventListener).
+        events.publishEvent(new OrderPaidEvent(orderId));
 
         return new PayOrderResponse(getUnpaidOrders(), getTables());
     }
