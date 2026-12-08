@@ -222,9 +222,6 @@ public class CartService {
         if (cart.getItems().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart is empty");
         }
-        Map<Long, Integer> requested = new java.util.LinkedHashMap<>();
-        cart.getItems().forEach(item -> requested.merge(item.getMenuItem().getId(), (int)item.getQuantity(), Integer::sum));
-        stockGuard.assertAvailable(requested);
 
         Long orderId;
         try {
@@ -245,6 +242,11 @@ public class CartService {
             }
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Checkout failed: " + ex.getMessage(), ex);
         }
+
+        // Deduct the recipe stock now; a shortage throws 409 and rolls back the checkout.
+        List<Long> itemIds = jdbcTemplate.queryForList(
+                "SELECT id FROM order_items WHERE order_id = ? ORDER BY id", Long.class, orderId);
+        stockGuard.consumeForOrderItems(itemIds, customer.getId());
 
         // Fetch the generated order
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(

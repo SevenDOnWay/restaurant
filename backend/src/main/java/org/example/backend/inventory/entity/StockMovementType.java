@@ -9,6 +9,8 @@ public enum StockMovementType {
     WASTE,
     /** Stock count correction: sets stock to the counted quantity. */
     ADJUSTMENT,
-    /** Used in cooking. Reserved for the order workflow. */
-    USAGE
+    /** Used by an order item, deducted when the order is placed. Reserved for the order workflow. */
+    USAGE,
+    /** Given back when a placed order is cancelled before cooking. Reserved for the order workflow. */
+    RETURN
 }

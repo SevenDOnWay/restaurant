@@ -1,5 +1,6 @@
 package org.example.backend.order;
 
+import org.example.backend.inventory.service.StockGuardService;
 import org.example.backend.kitchen.service.KitchenService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,10 +20,12 @@ public class OrderWorkflow {
 
     private final JdbcTemplate jdbcTemplate;
     private final KitchenService kitchenService;
+    private final StockGuardService stockGuard;
 
-    public OrderWorkflow(JdbcTemplate jdbcTemplate, KitchenService kitchenService) {
+    public OrderWorkflow(JdbcTemplate jdbcTemplate, KitchenService kitchenService, StockGuardService stockGuard) {
         this.jdbcTemplate = jdbcTemplate;
         this.kitchenService = kitchenService;
+        this.stockGuard = stockGuard;
     }
 
     /** Cancels an order the kitchen has not started yet, and frees its table. */
@@ -43,10 +46,17 @@ public class OrderWorkflow {
                 "Order can no longer be cancelled: the kitchen has started it");
         }
 
+        List<Long> queuedIds = jdbcTemplate.queryForList(
+            "SELECT id FROM order_items WHERE order_id = ? AND kitchen_status = 'QUEUED' ORDER BY id",
+            Long.class,
+            orderId
+        );
         jdbcTemplate.update(
             "UPDATE order_items SET kitchen_status = 'CANCELLED', updated_by = ? WHERE order_id = ? AND kitchen_status = 'QUEUED'",
             actorId, orderId
         );
+        // Stock was deducted when the items were placed; nothing was cooked, so give it back.
+        stockGuard.returnForOrderItems(queuedIds, actorId);
         jdbcTemplate.update(
             // chk_orders_cancel requires cancelled_at whenever status is CANCELLED
             "UPDATE orders SET status = 'CANCELLED', cancelled_at = NOW(), updated_by = ?, updated_at = NOW() WHERE id = ?",

@@ -77,16 +77,12 @@ public class PosService {
             lines.add(new NewLine(item.menuItemId(), item.quantity(), prices.get(0), lineTotal));
             added = added.add(lineTotal);
         }
-        // Keep order locks ahead of ingredient locks, matching the kitchen's lock order.
-        // This avoids a POS/kitchen deadlock when a cashier adds items to an open table order.
+        // Lock order: table -> order -> ingredients (StockGuardService locks ingredients last).
         List<Long> openOrders = jdbcTemplate.query(
             "SELECT id FROM orders WHERE table_id = ? AND payment_status = 'UNPAID' AND status NOT IN ('CANCELLED', 'COMPLETED') ORDER BY ordered_at ASC LIMIT 1 FOR UPDATE",
             (rs, rowNum) -> rs.getLong("id"),
             request.tableId()
         );
-        Map<Long, Integer> requested = new java.util.LinkedHashMap<>();
-        request.items().forEach(item -> requested.merge(item.menuItemId(), item.quantity(), Integer::sum));
-        stockGuard.assertAvailable(requested);
         BigDecimal addedTax = added.multiply(TAX_RATE).setScale(2, RoundingMode.HALF_UP);
         BigDecimal addedTotal = added.add(addedTax);
 
@@ -122,8 +118,9 @@ public class PosService {
             );
         }
 
+        List<Long> newItemIds = new ArrayList<>();
         for (NewLine line : lines) {
-            insertRow("order_items", false,
+            newItemIds.add(insertRow("order_items", true,
                 col("order_id", orderId),
                 col("menu_item_id", line.menuItemId()),
                 col("quantity", line.quantity()),
@@ -131,8 +128,11 @@ public class PosService {
                 col("line_total", line.lineTotal()),
                 raw("created_at", "NOW()"),
                 raw("updated_at", "NOW()")
-            );
+            ));
         }
+        // Deduct the recipe stock now, so only orders the pantry can cover reach the kitchen.
+        // A shortage throws 409 and rolls back the whole order.
+        stockGuard.consumeForOrderItems(newItemIds, userId);
 
         jdbcTemplate.update(
             "UPDATE restaurant_tables SET status = 'OCCUPIED', updated_at = NOW() WHERE id = ?",

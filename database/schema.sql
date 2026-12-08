@@ -222,6 +222,63 @@ CREATE FUNCTION public.fn_checkout_cart(p_cart_id bigint, p_recipient_name chara
 COMMENT ON FUNCTION public.fn_checkout_cart(p_cart_id bigint, p_recipient_name character varying, p_recipient_phone character varying, p_delivery_address character varying) IS 'Turns an ACTIVE cart into a PENDING order (+ delivery details) in one transaction. Returns orders.id.';
 
 --
+-- Name: fn_ingredients_check_recipe_units(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.fn_ingredients_check_recipe_units() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_bad TEXT;
+BEGIN
+    IF NEW.unit IS NOT DISTINCT FROM OLD.unit THEN
+        RETURN NEW;
+    END IF;
+    SELECT string_agg('"' || m.name || '" (' || mii.quantity_required || ' ' || mii.unit || ')', ', ' ORDER BY m.name)
+      INTO v_bad
+      FROM menu_item_ingredients mii JOIN menu_items m ON m.id = mii.menu_item_id
+     WHERE mii.ingredient_id = NEW.id
+       AND (fn_unit_factor(mii.unit, NEW.unit) IS NULL
+            OR mii.quantity_required * fn_unit_factor(mii.unit, NEW.unit) < 0.001);
+    IF v_bad IS NOT NULL THEN
+        RAISE EXCEPTION 'Cannot change % to unit "%": recipes use it as %', NEW.name, NEW.unit, v_bad
+              USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+--
+-- Name: fn_menu_item_ingredients_check_unit(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.fn_menu_item_ingredients_check_unit() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_name   TEXT;
+    v_unit   TEXT;
+    v_factor NUMERIC;
+BEGIN
+    SELECT name, unit INTO v_name, v_unit FROM ingredients WHERE id = NEW.ingredient_id;
+    IF NOT FOUND THEN
+        RETURN NEW;  -- fk_mii_ingredient reports the missing ingredient
+    END IF;
+    v_factor := fn_unit_factor(NEW.unit, v_unit);
+    IF v_factor IS NULL THEN
+        RAISE EXCEPTION 'Recipe unit "%" cannot be converted to "%" (stock unit of %)', NEW.unit, v_unit, v_name
+              USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.quantity_required * v_factor < 0.001 THEN
+        RAISE EXCEPTION '% % of % is below 0.001 %, the smallest stock amount; store it in a smaller unit',
+              NEW.quantity_required, NEW.unit, v_name, v_unit
+              USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+--
 -- Name: fn_order_deliveries_check_type(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -551,6 +608,28 @@ BEGIN
 END;
 $$;
 
+--
+-- Name: fn_unit_factor(character varying, character varying); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.fn_unit_factor(p_from character varying, p_to character varying) RETURNS numeric
+    LANGUAGE sql IMMUTABLE
+    AS $$
+    SELECT CASE
+        WHEN p_from = p_to                  THEN 1::numeric
+        WHEN p_from = 'g'  AND p_to = 'kg'  THEN 0.001::numeric
+        WHEN p_from = 'kg' AND p_to = 'g'   THEN 1000::numeric
+        WHEN p_from = 'ml' AND p_to = 'l'   THEN 0.001::numeric
+        WHEN p_from = 'l'  AND p_to = 'ml'  THEN 1000::numeric
+    END
+    $$;
+
+--
+-- Name: FUNCTION fn_unit_factor(p_from character varying, p_to character varying); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.fn_unit_factor(p_from character varying, p_to character varying) IS 'Multiply a recipe quantity in p_from by this to get p_to. NULL when the units cannot convert.';
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -766,8 +845,8 @@ CREATE TABLE public.ingredients (
     id bigint NOT NULL,
     name character varying(255) NOT NULL,
     unit character varying(255) NOT NULL,
-    stock_quantity numeric(38,2) DEFAULT 0 NOT NULL,
-    reorder_level numeric(38,2) DEFAULT 0 NOT NULL,
+    stock_quantity numeric(14,3) DEFAULT 0 NOT NULL,
+    reorder_level numeric(14,3) DEFAULT 0 NOT NULL,
     cost_per_unit numeric(38,2) DEFAULT 0 NOT NULL,
     supplier_id bigint,
     last_restocked_at timestamp with time zone,
@@ -814,12 +893,19 @@ CREATE TABLE public.inventory_transactions (
     created_at timestamp(6) with time zone NOT NULL,
     created_by bigint,
     note character varying(255),
-    quantity_after numeric(38,2) NOT NULL,
-    quantity_change numeric(38,2) NOT NULL,
+    quantity_after numeric(14,3) NOT NULL,
+    quantity_change numeric(14,3) NOT NULL,
     type character varying(255) NOT NULL,
     ingredient_id bigint NOT NULL,
-    CONSTRAINT inventory_transactions_type_check CHECK (((type)::text = ANY ((ARRAY['INITIAL'::character varying, 'RESTOCK'::character varying, 'WASTE'::character varying, 'ADJUSTMENT'::character varying, 'USAGE'::character varying])::text[])))
+    order_item_id bigint,
+    CONSTRAINT inventory_transactions_type_check CHECK (((type)::text = ANY ((ARRAY['INITIAL'::character varying, 'RESTOCK'::character varying, 'WASTE'::character varying, 'ADJUSTMENT'::character varying, 'USAGE'::character varying, 'RETURN'::character varying])::text[])))
 );
+
+--
+-- Name: COLUMN inventory_transactions.order_item_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.inventory_transactions.order_item_id IS 'Order item a USAGE (placed) or RETURN (cancelled) movement belongs to. NULL for manual movements.';
 
 --
 -- Name: inventory_transactions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -1931,6 +2017,12 @@ CREATE INDEX idx_ingredients_unit ON public.ingredients USING btree (unit);
 CREATE INDEX idx_ingredients_updated_by ON public.ingredients USING btree (updated_by);
 
 --
+-- Name: idx_inventory_transactions_order_item; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_inventory_transactions_order_item ON public.inventory_transactions USING btree (order_item_id) WHERE (order_item_id IS NOT NULL);
+
+--
 -- Name: idx_menu_items_cat_active_price; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2462,10 +2554,22 @@ CREATE TRIGGER trg_customer_profiles_check_role BEFORE INSERT OR UPDATE OF user_
 CREATE TRIGGER trg_customer_profiles_updated_at BEFORE UPDATE ON public.customer_profiles FOR EACH ROW EXECUTE FUNCTION public.fn_set_updated_at();
 
 --
+-- Name: ingredients trg_ingredients_check_recipe_units; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_ingredients_check_recipe_units BEFORE UPDATE OF unit ON public.ingredients FOR EACH ROW EXECUTE FUNCTION public.fn_ingredients_check_recipe_units();
+
+--
 -- Name: ingredients trg_ingredients_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER trg_ingredients_updated_at BEFORE UPDATE ON public.ingredients FOR EACH ROW EXECUTE FUNCTION public.fn_set_updated_at();
+
+--
+-- Name: menu_item_ingredients trg_menu_item_ingredients_check_unit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_menu_item_ingredients_check_unit BEFORE INSERT OR UPDATE OF ingredient_id, quantity_required, unit ON public.menu_item_ingredients FOR EACH ROW EXECUTE FUNCTION public.fn_menu_item_ingredients_check_unit();
 
 --
 -- Name: menu_items trg_menu_items_updated_at; Type: TRIGGER; Schema: public; Owner: -
@@ -2710,6 +2814,13 @@ ALTER TABLE ONLY public.ingredients
 
 ALTER TABLE ONLY public.ingredients
     ADD CONSTRAINT fk_ingredients_updated_by FOREIGN KEY (updated_by) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+--
+-- Name: inventory_transactions fk_inventory_transactions_order_item; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventory_transactions
+    ADD CONSTRAINT fk_inventory_transactions_order_item FOREIGN KEY (order_item_id) REFERENCES public.order_items(id) ON UPDATE CASCADE ON DELETE SET NULL;
 
 --
 -- Name: menu_items fk_menu_items_category; Type: FK CONSTRAINT; Schema: public; Owner: -

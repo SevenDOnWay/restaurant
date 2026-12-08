@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.example.backend.inventory.service.StockGuardService;
 import org.example.backend.kitchen.service.KitchenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,11 +33,12 @@ class OrderWorkflowTests {
 
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final KitchenService kitchen = mock(KitchenService.class);
+    private final StockGuardService stockGuard = mock(StockGuardService.class);
     private OrderWorkflow workflow;
 
     @BeforeEach
     void setUp() {
-        workflow = new OrderWorkflow(jdbc, kitchen);
+        workflow = new OrderWorkflow(jdbc, kitchen, stockGuard);
     }
 
     private void givenOrder(String status, String paymentStatus, Long tableId) {
@@ -65,10 +67,14 @@ class OrderWorkflowTests {
     void cancelPendingOrderCancelsItemsOrderAndFreesTable() {
         givenOrder("PENDING", "UNPAID", 5L);
         givenStartedItems(0);
+        when(jdbc.queryForList(contains("kitchen_status = 'QUEUED' ORDER BY id"), eq(Long.class), eq(ORDER_ID)))
+            .thenReturn(List.of(11L, 12L));
 
         workflow.cancel(ORDER_ID, ACTOR_ID);
 
         verify(jdbc).update(contains("UPDATE order_items SET kitchen_status = 'CANCELLED'"), eq(ACTOR_ID), eq(ORDER_ID));
+        // Stock deducted at placement goes back for the cancelled items
+        verify(stockGuard).returnForOrderItems(List.of(11L, 12L), ACTOR_ID);
         // chk_orders_cancel: a CANCELLED order must have cancelled_at
         verify(jdbc).update(contains("status = 'CANCELLED', cancelled_at = NOW()"), eq(ACTOR_ID), eq(ORDER_ID));
         verify(jdbc).update(contains("UPDATE restaurant_tables"), eq(5L), eq(5L));
@@ -94,6 +100,7 @@ class OrderWorkflowTests {
 
         verify(jdbc, never()).update(anyString(), any(Object[].class));
         verify(kitchen, never()).notifyOrderChangedAfterCommit();
+        verify(stockGuard, never()).returnForOrderItems(any(), any());
     }
 
     @Test

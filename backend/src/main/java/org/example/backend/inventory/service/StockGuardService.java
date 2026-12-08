@@ -1,128 +1,187 @@
 package org.example.backend.inventory.service;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Serializes recipe stock checks and cooking deductions through ingredient row locks. */
+/**
+ * Moves recipe stock when orders are placed and cancelled.
+ *
+ * <p>Stock is deducted in the same transaction that creates the order items, so an order only
+ * reaches the kitchen if every ingredient was there for it, and orders are served in the order
+ * they were placed. The kitchen never touches stock.
+ *
+ * <p>Lock order: callers lock their order rows first; ingredient rows are always locked last,
+ * in id order, in one statement.
+ */
 @Service
 public class StockGuardService {
-    private final JdbcTemplate jdbc;
-    public StockGuardService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /** Stock and movements keep 3 decimals (numeric(14,3)). */
+    static final int SCALE = 3;
+
+    private final JdbcTemplate jdbc;
+
+    public StockGuardService(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /**
+     * Checks and deducts the recipe stock of newly inserted order items, writing one USAGE
+     * movement per item and ingredient. Optional recipe lines are not deducted.
+     *
+     * @throws ResponseStatusException 409 when any ingredient is short; the caller's transaction
+     *         then rolls back, so the order is never created
+     */
     @Transactional
-    public void assertAvailable(Map<Long, Integer> menuQuantities) {
-        Map<Long, BigDecimal> needed = aggregate(menuQuantities);
-        List<Long> ids = needed.keySet().stream().sorted().toList();
-        Map<Long, Map<String,Object>> stocks = lock(ids);
-        Map<Long, BigDecimal> held = new HashMap<>();
-        for (Long id : needed.keySet()) {
-            held.put(id, jdbc.queryForObject("""
-                SELECT COALESCE(SUM(mii.quantity_required * oi.quantity * %s), 0)
-                FROM order_items oi JOIN orders o ON o.id=oi.order_id
-                JOIN menu_item_ingredients mii ON mii.menu_item_id=oi.menu_item_id
-                JOIN ingredients i ON i.id=mii.ingredient_id
-                WHERE mii.ingredient_id=? AND oi.kitchen_status='QUEUED'
-                  AND oi.kitchen_status <> 'CANCELLED' AND o.status <> 'CANCELLED'
-                """.formatted(unitFactorSql()), BigDecimal.class, id));
-        }
-        for (Long id : ids) {
-            Map<String,Object> s = stocks.get(id);
-            BigDecimal available = ((BigDecimal)s.get("stock_quantity")).subtract(held.get(id)).max(BigDecimal.ZERO);
-            if (available.compareTo(needed.get(id)) < 0) {
-                String dish = jdbc.queryForObject("SELECT name FROM menu_items WHERE id=?", String.class,
-                    firstDishUsing(menuQuantities, id));
-                throw conflict(s.get("name").toString(), dish, needed.get(id), available, s.get("unit").toString());
+    public void consumeForOrderItems(List<Long> orderItemIds, Long actorId) {
+        if (orderItemIds.isEmpty()) return;
+        List<Line> lines = jdbc.query("""
+                SELECT oi.id AS order_item_id, o.order_code, m.name AS dish,
+                       i.id AS ingredient_id, i.name AS ingredient, i.unit AS stock_unit,
+                       mii.unit AS recipe_unit, fn_unit_factor(mii.unit, i.unit) AS factor,
+                       mii.quantity_required, oi.quantity
+                  FROM order_items oi
+                  JOIN orders o ON o.id = oi.order_id
+                  JOIN menu_items m ON m.id = oi.menu_item_id
+                  JOIN menu_item_ingredients mii ON mii.menu_item_id = oi.menu_item_id AND mii.is_optional = false
+                  JOIN ingredients i ON i.id = mii.ingredient_id
+                 WHERE oi.id IN (%s)
+                 ORDER BY oi.id, i.id
+                """.formatted(placeholders(orderItemIds.size())),
+                (rs, n) -> {
+                    BigDecimal factor = rs.getBigDecimal("factor");
+                    if (factor == null) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                "Recipe for \"" + rs.getString("dish") + "\" uses " + rs.getString("recipe_unit")
+                                        + " but " + rs.getString("ingredient") + " is stocked in " + rs.getString("stock_unit"));
+                    }
+                    BigDecimal amount = rs.getBigDecimal("quantity_required").multiply(factor)
+                            .multiply(BigDecimal.valueOf(rs.getInt("quantity")))
+                            .setScale(SCALE, RoundingMode.HALF_UP);
+                    return new Line(rs.getLong("order_item_id"), rs.getString("order_code"), rs.getString("dish"),
+                            rs.getLong("ingredient_id"), rs.getString("ingredient"), rs.getString("stock_unit"), amount);
+                },
+                orderItemIds.toArray());
+        if (lines.isEmpty()) return;  // no item has a recipe
+
+        Map<Long, BigDecimal> needed = new LinkedHashMap<>();
+        for (Line l : lines) needed.merge(l.ingredientId(), l.amount(), BigDecimal::add);
+        Map<Long, BigDecimal> stock = lockStock(needed.keySet());
+
+        for (Line l : lines) {
+            BigDecimal need = needed.get(l.ingredientId());
+            BigDecimal have = stock.get(l.ingredientId());
+            if (have.compareTo(need) < 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough " + l.ingredient()
+                        + " for \"" + l.dish() + "\" (need " + fmt(need) + " " + l.unit()
+                        + ", available " + fmt(have) + " " + l.unit() + ")");
             }
         }
+
+        writeMovements(lines, stock, "USAGE", actorId, l -> "Order " + l.orderCode() + " · item " + l.orderItemId(), true);
     }
 
+    /**
+     * Gives back what these order items still hold: their USAGE movements minus any RETURN
+     * already written. Items placed before stock moved at placement hold nothing and are skipped.
+     */
     @Transactional
-    public void consumeForOrderItem(Long itemId, Long cookId) {
-        List<Map<String,Object>> rows = jdbc.queryForList("""
-            SELECT oi.id, oi.order_id, oi.menu_item_id, oi.quantity, o.order_code
-            FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.id=?
-            """, itemId);
-        if (rows.isEmpty()) return;
-        Map<String,Object> item = rows.get(0);
-        List<Map<String,Object>> recipe = jdbc.queryForList("""
-            SELECT i.id, i.name, i.unit, i.stock_quantity, i.is_active, i.deleted_at,
-                   mii.quantity_required * ? * %s AS required
-            FROM menu_item_ingredients mii JOIN ingredients i ON i.id=mii.ingredient_id
-            WHERE mii.menu_item_id=? AND mii.is_optional=false ORDER BY i.id
-            """.formatted(unitFactorSql()), item.get("quantity"), item.get("menu_item_id"));
-        if (recipe.isEmpty()) return;
-        List<Long> ids = recipe.stream().map(r -> ((Number)r.get("id")).longValue()).sorted().toList();
-        lock(ids);
-        String note = "Order " + item.get("order_code") + " · item " + itemId;
-        for (Map<String,Object> r : recipe) {
-            BigDecimal required = (BigDecimal)r.get("required");
-            BigDecimal before = jdbc.queryForObject("SELECT stock_quantity FROM ingredients WHERE id=?", BigDecimal.class, r.get("id"));
-            if (before.compareTo(required) < 0) throw conflict(r.get("name").toString(),
-                dishName(((Number)item.get("menu_item_id")).longValue()), required, before, r.get("unit").toString());
-            BigDecimal after = before.subtract(required);
-            jdbc.update("UPDATE ingredients SET stock_quantity=?, updated_at=NOW(), updated_by=? WHERE id=?", after, cookId, r.get("id"));
-            jdbc.update("INSERT INTO inventory_transactions (ingredient_id,type,quantity_change,quantity_after,note,created_at,created_by) VALUES (?,'USAGE',?,?,?,NOW(),?)",
-                r.get("id"), required.negate(), after, note, cookId);
+    public void returnForOrderItems(List<Long> orderItemIds, Long actorId) {
+        if (orderItemIds.isEmpty()) return;
+        List<Line> lines = jdbc.query("""
+                SELECT t.order_item_id, o.order_code, i.id AS ingredient_id, i.name AS ingredient, i.unit,
+                       -SUM(t.quantity_change) AS held
+                  FROM inventory_transactions t
+                  JOIN order_items oi ON oi.id = t.order_item_id
+                  JOIN orders o ON o.id = oi.order_id
+                  JOIN ingredients i ON i.id = t.ingredient_id
+                 WHERE t.order_item_id IN (%s) AND t.type IN ('USAGE', 'RETURN')
+                 GROUP BY t.order_item_id, o.order_code, i.id, i.name, i.unit
+                HAVING SUM(t.quantity_change) < 0
+                 ORDER BY t.order_item_id, i.id
+                """.formatted(placeholders(orderItemIds.size())),
+                (rs, n) -> new Line(rs.getLong("order_item_id"), rs.getString("order_code"), null,
+                        rs.getLong("ingredient_id"), rs.getString("ingredient"), rs.getString("unit"),
+                        rs.getBigDecimal("held")),
+                orderItemIds.toArray());
+        if (lines.isEmpty()) return;
+
+        TreeSet<Long> ids = new TreeSet<>();
+        lines.forEach(l -> ids.add(l.ingredientId()));
+        Map<Long, BigDecimal> stock = lockStock(ids);
+        writeMovements(lines, stock, "RETURN", actorId,
+                l -> "Cancelled order " + l.orderCode() + " · item " + l.orderItemId(), false);
+    }
+
+    /** Locks the ingredient rows in id order and returns their current stock. */
+    private Map<Long, BigDecimal> lockStock(java.util.Collection<Long> ingredientIds) {
+        List<Long> sorted = new ArrayList<>(new TreeSet<>(ingredientIds));
+        Map<Long, BigDecimal> stock = new LinkedHashMap<>();
+        jdbc.query("SELECT id, stock_quantity FROM ingredients WHERE id IN (%s) ORDER BY id FOR UPDATE"
+                        .formatted(placeholders(sorted.size())),
+                rs -> { stock.put(rs.getLong("id"), rs.getBigDecimal("stock_quantity")); },
+                sorted.toArray());
+        return stock;
+    }
+
+    /**
+     * Applies the lines to stock in one UPDATE and records them in one INSERT. quantity_after
+     * is the running balance, so several items using one ingredient read as a sequence.
+     */
+    private void writeMovements(List<Line> lines, Map<Long, BigDecimal> stock, String type, Long actorId,
+                                java.util.function.Function<Line, String> note, boolean deduct) {
+        Map<Long, BigDecimal> balance = new LinkedHashMap<>(stock);
+        List<Object> txArgs = new ArrayList<>();
+        for (Line l : lines) {
+            BigDecimal change = deduct ? l.amount().negate() : l.amount();
+            BigDecimal after = balance.get(l.ingredientId()).add(change);
+            balance.put(l.ingredientId(), after);
+            Collections.addAll(txArgs, l.ingredientId(), type, change, after, note.apply(l), actorId, l.orderItemId());
         }
+
+        List<Object> stockArgs = new ArrayList<>();
+        stockArgs.add(actorId);
+        balance.forEach((id, after) -> { stockArgs.add(id); stockArgs.add(after); });
+        jdbc.update("""
+                UPDATE ingredients i SET stock_quantity = v.qty, updated_by = ?
+                  FROM (VALUES %s) AS v(id, qty)
+                 WHERE i.id = v.id
+                """.formatted(rows(balance.size(), "(?::bigint, ?::numeric)")),
+                stockArgs.toArray());
+
+        jdbc.update("""
+                INSERT INTO inventory_transactions
+                       (ingredient_id, type, quantity_change, quantity_after, note, created_by, order_item_id, created_at)
+                VALUES %s
+                """.formatted(rows(lines.size(), "(?, ?, ?, ?, ?, ?, ?, NOW())")),
+                txArgs.toArray());
     }
 
-    /** Acquire ingredient locks while the order item is still QUEUED, so its reservation
-     * cannot disappear before the stock deduction commits. IDs are always locked in order. */
-    @Transactional
-    public void lockForOrderItem(Long itemId) {
-        lockForOrderItems(List.of(itemId));
+    private static String placeholders(int n) {
+        return String.join(",", Collections.nCopies(n, "?"));
     }
 
-    @Transactional
-    public void lockForOrderItems(List<Long> itemIds) {
-        if (itemIds.isEmpty()) return;
-        String placeholders = String.join(",", Collections.nCopies(itemIds.size(), "?"));
-        List<Long> ingredientIds = jdbc.queryForList("""
-                SELECT DISTINCT mii.ingredient_id FROM menu_item_ingredients mii
-                JOIN order_items oi ON oi.menu_item_id=mii.menu_item_id
-                WHERE oi.id IN (%s) AND mii.is_optional=false ORDER BY mii.ingredient_id
-                """.formatted(placeholders), Long.class, itemIds.toArray());
-        lock(ingredientIds.stream().sorted().toList());
+    private static String rows(int n, String row) {
+        return String.join(", ", Collections.nCopies(n, row));
     }
 
-    private Map<Long,BigDecimal> aggregate(Map<Long,Integer> lines) {
-        Map<Long,BigDecimal> totals = new HashMap<>();
-        lines.forEach((menuId, qty) -> jdbc.queryForList("""
-            SELECT mii.ingredient_id, SUM(mii.quantity_required * %s) quantity_required
-            FROM menu_item_ingredients mii JOIN ingredients i ON i.id=mii.ingredient_id
-            WHERE mii.menu_item_id=? AND mii.is_optional=false GROUP BY mii.ingredient_id
-            """.formatted(unitFactorSql()), menuId).forEach(row -> totals.merge(((Number)row.get("ingredient_id")).longValue(),
-                ((BigDecimal)row.get("quantity_required")).multiply(BigDecimal.valueOf(qty)), BigDecimal::add)));
-        return totals;
-    }
-    private Map<Long,Map<String,Object>> lock(List<Long> ids) {
-        Map<Long,Map<String,Object>> out = new HashMap<>();
-        for (Long id : ids) out.put(id, jdbc.queryForMap("SELECT id,name,unit,stock_quantity FROM ingredients WHERE id=? FOR UPDATE", id));
-        return out;
-    }
-    private Long firstDishUsing(Map<Long,Integer> lines, Long ingredient) {
-        return lines.keySet().stream().filter(id -> Boolean.TRUE.equals(jdbc.queryForObject(
-            "SELECT EXISTS(SELECT 1 FROM menu_item_ingredients WHERE menu_item_id=? AND ingredient_id=?)", Boolean.class,id,ingredient))).findFirst().orElseThrow();
-    }
-    private String dishName(Long id) { return jdbc.queryForObject("SELECT name FROM menu_items WHERE id=?", String.class, id); }
-    private String unitFactorSql() {
-        return "CASE " +
-                "WHEN lower(mii.unit)='g' AND lower(i.unit)='kg' THEN 0.001::numeric " +
-                "WHEN lower(mii.unit)='kg' AND lower(i.unit)='g' THEN 1000::numeric " +
-                "WHEN lower(mii.unit)='ml' AND lower(i.unit)='l' THEN 0.001::numeric " +
-                "WHEN lower(mii.unit)='l' AND lower(i.unit)='ml' THEN 1000::numeric " +
-                "ELSE 1::numeric END";
-    }
-    private ResponseStatusException conflict(String ingredient, String dish, BigDecimal need, BigDecimal have, String unit) {
-        return new ResponseStatusException(HttpStatus.CONFLICT, "Not enough " + ingredient + " for \"" + dish + "\" (need " + fmt(need) + " " + unit + ", available " + fmt(have) + " " + unit + ")");
-    }
-    private String fmt(BigDecimal value) {
+    private static String fmt(BigDecimal value) {
         int scale = Math.max(2, value.stripTrailingZeros().scale());
-        return value.setScale(scale, java.math.RoundingMode.HALF_UP).toPlainString();
+        return value.setScale(scale, RoundingMode.HALF_UP).toPlainString();
     }
+
+    /** One order item's need for one ingredient, in the ingredient's stock unit. */
+    private record Line(long orderItemId, String orderCode, String dish, long ingredientId,
+                        String ingredient, String unit, BigDecimal amount) {}
 }
