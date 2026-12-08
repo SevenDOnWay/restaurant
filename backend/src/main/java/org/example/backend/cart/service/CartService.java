@@ -10,8 +10,10 @@ import org.example.backend.kitchen.service.KitchenService;
 import org.example.backend.inventory.service.StockGuardService;
 import org.example.backend.menu.MenuItem;
 import org.example.backend.menu.MenuItemRepository;
+import org.example.backend.notification.NotificationEvents.OrderPlacedEvent;
 import org.example.backend.user.User;
 import org.example.backend.user.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -36,6 +38,7 @@ public class CartService {
     private final JdbcTemplate jdbcTemplate;
     private final KitchenService kitchenService;
     private final StockGuardService stockGuard;
+    private final ApplicationEventPublisher events;
 
     public CartService(
             CartRepository cartRepository,
@@ -44,7 +47,8 @@ public class CartService {
             UserRepository userRepository,
             JdbcTemplate jdbcTemplate,
             KitchenService kitchenService,
-            StockGuardService stockGuard
+            StockGuardService stockGuard,
+            ApplicationEventPublisher events
     ) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
@@ -53,6 +57,7 @@ public class CartService {
         this.jdbcTemplate = jdbcTemplate;
         this.kitchenService = kitchenService;
         this.stockGuard = stockGuard;
+        this.events = events;
     }
 
     private User getCustomer(String email) {
@@ -265,6 +270,8 @@ public class CartService {
         BigDecimal totalAmount = (BigDecimal) order.get("total_amount");
 
         kitchenService.notifyOrderChangedAfterCommit();
+        // "Order received" mail, sent only after this checkout commits (see EmailEventListener).
+        events.publishEvent(new OrderPlacedEvent(orderId));
 
         return new CheckoutResponse(
                 orderId,

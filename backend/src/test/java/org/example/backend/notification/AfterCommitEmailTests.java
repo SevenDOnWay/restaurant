@@ -9,6 +9,8 @@ import static org.mockito.Mockito.doThrow;
 
 import org.example.backend.notification.NotificationEvents.BookingConfirmedEvent;
 import org.example.backend.notification.NotificationEvents.OrderPaidEvent;
+import org.example.backend.notification.NotificationEvents.OrderPlacedEvent;
+import org.example.backend.notification.NotificationEvents.OrderReadyEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,6 +66,23 @@ class AfterCommitEmailTests {
             events.publishEvent(new OrderPaidEvent(5L));
             if (fail) throw new IllegalStateException("payment failed");
         }
+
+        @Transactional
+        public void payWithEmail() {
+            events.publishEvent(new OrderPaidEvent(5L, "walkin@x.com"));
+        }
+
+        @Transactional
+        public void checkout(boolean fail) {
+            events.publishEvent(new OrderPlacedEvent(9L));
+            if (fail) throw new IllegalStateException("409: out of stock");
+        }
+
+        @Transactional
+        public void ready(boolean fail) {
+            events.publishEvent(new OrderReadyEvent(9L));
+            if (fail) throw new IllegalStateException("order was cancelled");
+        }
     }
 
     @Autowired Publisher publisher;
@@ -87,18 +106,48 @@ class AfterCommitEmailTests {
     @Test
     void committedPaymentQueuesReceipt() {
         publisher.pay(false);
-        verify(emailService).sendOrderReceipt(5L);
+        verify(emailService).sendOrderReceipt(5L, null);
     }
 
     @Test
     void rolledBackPaymentSendsNothing() {
         assertThrows(IllegalStateException.class, () -> publisher.pay(true));
-        verify(emailService, never()).sendOrderReceipt(org.mockito.ArgumentMatchers.anyLong());
+        verify(emailService, never()).sendOrderReceipt(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
     void queueFailureNeverBreaksTheRequest() {
-        doThrow(new IllegalStateException("queue full")).when(emailService).sendOrderReceipt(5L);
+        doThrow(new IllegalStateException("queue full")).when(emailService).sendOrderReceipt(5L, null);
         publisher.pay(false); // must not throw
+    }
+
+    @Test
+    void receiptGoesToTheAddressTypedAtTheTill() {
+        publisher.payWithEmail();
+        verify(emailService).sendOrderReceipt(5L, "walkin@x.com");
+    }
+
+    @Test
+    void committedCheckoutQueuesOrderConfirmation() {
+        publisher.checkout(false);
+        verify(emailService).sendOrderPlaced(9L);
+    }
+
+    @Test
+    void rolledBackCheckoutSendsNothing() {
+        assertThrows(IllegalStateException.class, () -> publisher.checkout(true));
+        verify(emailService, never()).sendOrderPlaced(org.mockito.ArgumentMatchers.anyLong());
+    }
+
+    @Test
+    void committedReadyQueuesReadyNotice() {
+        publisher.ready(false);
+        verify(emailService).sendOrderReady(9L);
+    }
+
+    @Test
+    void rolledBackReadySendsNothing() {
+        assertThrows(IllegalStateException.class, () -> publisher.ready(true));
+        verify(emailService, never()).sendOrderReady(org.mockito.ArgumentMatchers.anyLong());
     }
 }

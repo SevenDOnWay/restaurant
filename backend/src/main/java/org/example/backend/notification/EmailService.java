@@ -1,14 +1,21 @@
 package org.example.backend.notification;
 
+import static org.example.backend.notification.MailLayout.esc;
+import static org.example.backend.notification.MailLayout.linesTable;
+import static org.example.backend.notification.MailLayout.linesText;
+import static org.example.backend.notification.MailLayout.note;
+import static org.example.backend.notification.MailLayout.pageEnd;
+import static org.example.backend.notification.MailLayout.pageStart;
+import static org.example.backend.notification.MailLayout.row;
+import static org.example.backend.notification.MailLayout.vnd;
+
 import jakarta.mail.internet.MimeMessage;
 import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import org.example.backend.booking.entity.Reservation;
 import org.example.backend.booking.entity.ReservationTable;
 import org.example.backend.booking.entity.RestaurantTable;
@@ -23,10 +30,10 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.HtmlUtils;
 
 /**
- * Sends the order receipt and the booking confirmation.
+ * Sends the booking confirmation, the order receipt, the "order received" mail for online orders
+ * and the "order ready" mail for takeaway / delivery.
  *
  * Contract: the public methods never throw. They run on the "mailExecutor" pool (so the HTTP request
  * never waits for SMTP) and load their data again by id (no JPA entity crosses a thread).
@@ -81,12 +88,30 @@ public class EmailService {
                        List<Line> lines, BigDecimal subtotal, BigDecimal tax, BigDecimal total,
                        String method, BigDecimal received, BigDecimal change) {}
 
+    /** An online (takeaway / delivery) or dine-in order, as the "received" and "ready" mails need it. */
+    record OrderData(String orderCode, String orderType, String customerEmail, String customerName,
+                     OffsetDateTime orderedAt, List<Line> lines, BigDecimal subtotal, BigDecimal tax,
+                     BigDecimal total, String recipientName, String deliveryAddress, String note) {
+
+        boolean isDelivery() {
+            return "DELIVERY".equalsIgnoreCase(orderType);
+        }
+
+        boolean isDineIn() {
+            return orderType == null || "DINE_IN".equalsIgnoreCase(orderType);
+        }
+
+        String greetingName() {
+            return recipientName != null && !recipientName.isBlank() ? recipientName : customerName;
+        }
+    }
+
     // ---------------------------------------------------------------- public API
 
     @Async(MailConfig.MAIL_EXECUTOR)
     public void sendBookingConfirmation(Long reservationId, String toEmail) {
         try {
-            if (toEmail == null || toEmail.isBlank()) {
+            if (isBlank(toEmail)) {
                 log.info("Booking {}: no email address, confirmation skipped", reservationId);
                 return;
             }
@@ -101,21 +126,67 @@ public class EmailService {
         }
     }
 
+    /**
+     * @param toEmail address the cashier typed at the till; when blank the customer's account address is used
+     */
     @Async(MailConfig.MAIL_EXECUTOR)
-    public void sendOrderReceipt(Long orderId) {
+    public void sendOrderReceipt(Long orderId, String toEmail) {
         try {
             ReceiptData data = loadReceipt(orderId);
             if (data == null) {
                 log.warn("Order {} not found, receipt skipped", orderId);
                 return;
             }
-            if (data.customerEmail() == null || data.customerEmail().isBlank()) {
-                log.info("Order {}: walk-in order without a customer email, receipt skipped", orderId);
+            String to = !isBlank(toEmail) ? toEmail.trim() : data.customerEmail();
+            if (isBlank(to)) {
+                log.info("Order {}: no email address for the receipt, skipped", orderId);
                 return;
             }
-            deliver(buildReceiptMail(data));
+            deliver(buildReceiptMail(to.trim(), data));
         } catch (Exception e) {
             log.warn("Receipt for order {} failed: {}", orderId, e.toString());
+        }
+    }
+
+    /** "We received your order": sent when a customer checks out their cart. */
+    @Async(MailConfig.MAIL_EXECUTOR)
+    public void sendOrderPlaced(Long orderId) {
+        try {
+            OrderData data = loadOrder(orderId);
+            if (data == null) {
+                log.warn("Order {} not found, order confirmation skipped", orderId);
+                return;
+            }
+            if (isBlank(data.customerEmail())) {
+                log.info("Order {}: no customer email, order confirmation skipped", orderId);
+                return;
+            }
+            deliver(buildOrderPlacedMail(data));
+        } catch (Exception e) {
+            log.warn("Order confirmation for order {} failed: {}", orderId, e.toString());
+        }
+    }
+
+    /** "Your order is ready / on its way": takeaway and delivery only; dine-in guests are at the table. */
+    @Async(MailConfig.MAIL_EXECUTOR)
+    public void sendOrderReady(Long orderId) {
+        try {
+            OrderData data = loadOrder(orderId);
+            if (data == null) {
+                log.warn("Order {} not found, ready notice skipped", orderId);
+                return;
+            }
+            if (data.isDineIn()) {
+                log.debug("Order {} is dine-in, no ready notice", orderId);
+                return;
+            }
+            if (isBlank(data.customerEmail())) {
+                log.info("Order {}: no customer email, ready notice skipped", orderId);
+                return;
+            }
+            deliver(buildOrderReadyMail(data));
+        } catch (Exception e) {
+            log.warn("Ready notice for order {} failed: {}", orderId, e.toString());
         }
     }
 
@@ -176,16 +247,6 @@ public class EmailService {
         }
         var o = orders.get(0);
 
-        List<Line> lines = new ArrayList<>(jdbc.query("""
-                SELECT COALESCE(m.name, 'Dish') AS dish, oi.quantity, oi.unit_price,
-                       COALESCE(oi.line_total, oi.quantity * oi.unit_price) AS line_total
-                FROM order_items oi
-                LEFT JOIN menu_items m ON m.id = oi.menu_item_id
-                WHERE oi.order_id = ?
-                ORDER BY oi.id
-                """, (rs, i) -> new Line(rs.getString("dish"), rs.getInt("quantity"),
-                money(rs.getBigDecimal("unit_price")), money(rs.getBigDecimal("line_total"))), orderId));
-
         var pay = jdbc.queryForList("""
                 SELECT method, amount, amount_received, change_amount
                 FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1
@@ -195,12 +256,46 @@ public class EmailService {
         BigDecimal received = pay.isEmpty() ? null : dec(pay.get(0).get("amount_received"));
         BigDecimal change = pay.isEmpty() ? null : dec(pay.get(0).get("change_amount"));
 
-        Object paidAt = o.get("paid_at");
         return new ReceiptData(
                 (String) o.get("order_code"), (String) o.get("email"), (String) o.get("full_name"),
-                toOffset(paidAt), lines,
+                toOffset(o.get("paid_at")), loadLines(orderId),
                 dec(o.get("subtotal")), dec(o.get("tax_amount")),
                 dec(o.get("total_amount")), method, received, change);
+    }
+
+    OrderData loadOrder(Long orderId) {
+        var orders = jdbc.queryForList("""
+                SELECT o.order_code, o.order_type, o.subtotal, o.tax_amount, o.total_amount,
+                       o.ordered_at, o.note, u.email, u.full_name,
+                       od.recipient_name, od.delivery_address
+                FROM orders o
+                LEFT JOIN users u ON u.id = o.customer_id
+                LEFT JOIN order_deliveries od ON od.order_id = o.id
+                WHERE o.id = ?
+                """, orderId);
+        if (orders.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> o = orders.get(0);
+        return new OrderData(
+                (String) o.get("order_code"), (String) o.get("order_type"),
+                (String) o.get("email"), (String) o.get("full_name"),
+                toOffset(o.get("ordered_at")), loadLines(orderId),
+                dec(o.get("subtotal")), dec(o.get("tax_amount")), dec(o.get("total_amount")),
+                (String) o.get("recipient_name"), (String) o.get("delivery_address"), (String) o.get("note"));
+    }
+
+    /** The order's dishes, cancelled ones left out. */
+    private List<Line> loadLines(Long orderId) {
+        return jdbc.query("""
+                SELECT COALESCE(m.name, 'Dish') AS dish, oi.quantity, oi.unit_price,
+                       COALESCE(oi.line_total, oi.quantity * oi.unit_price) AS line_total
+                FROM order_items oi
+                LEFT JOIN menu_items m ON m.id = oi.menu_item_id
+                WHERE oi.order_id = ? AND COALESCE(oi.kitchen_status, '') <> 'CANCELLED'
+                ORDER BY oi.id
+                """, (rs, i) -> new Line(rs.getString("dish"), rs.getInt("quantity"),
+                money(rs.getBigDecimal("unit_price")), money(rs.getBigDecimal("line_total"))), orderId);
     }
 
     // ---------------------------------------------------------------- content
@@ -243,13 +338,12 @@ public class EmailService {
             row(h, "Note", d.note());
         }
         h.append("</table>");
-        h.append("<p style=\"color:#6b645b\">Please arrive within 15 minutes of your booking time; ")
-                .append("after that we may release the table.</p>");
+        note(h, "Please arrive within 15 minutes of your booking time; after that we may release the table.");
         h.append(pageEnd());
         return new Mail(to, subject, text, h.toString());
     }
 
-    Mail buildReceiptMail(ReceiptData d) {
+    Mail buildReceiptMail(String to, ReceiptData d) {
         String subject = "Your receipt – Order " + d.orderCode();
         String paidAt = d.paidAt() != null ? d.paidAt().atZoneSameInstant(ZONE).format(DATE_TIME) : "";
 
@@ -260,10 +354,7 @@ public class EmailService {
             t.append("Date: ").append(paidAt).append('\n');
         }
         t.append('\n');
-        for (Line l : d.lines()) {
-            t.append(l.dish()).append(" x ").append(l.qty()).append("  ")
-                    .append(vnd(l.unitPrice())).append("  =  ").append(vnd(l.lineTotal())).append('\n');
-        }
+        linesText(t, d.lines());
         t.append("\nSubtotal: ").append(vnd(d.subtotal())).append('\n');
         if (d.tax() != null && d.tax().signum() > 0) {
             t.append("Tax: ").append(vnd(d.tax())).append('\n');
@@ -283,17 +374,7 @@ public class EmailService {
             h.append(" · ").append(esc(paidAt));
         }
         h.append("</p>");
-        h.append("<table style=\"border-collapse:collapse;width:100%\">")
-                .append("<tr style=\"text-align:left;border-bottom:1px solid #ddd\">")
-                .append("<th>Dish</th><th style=\"text-align:right\">Qty</th>")
-                .append("<th style=\"text-align:right\">Price</th><th style=\"text-align:right\">Total</th></tr>");
-        for (Line l : d.lines()) {
-            h.append("<tr><td>").append(esc(l.dish())).append("</td><td style=\"text-align:right\">")
-                    .append(l.qty()).append("</td><td style=\"text-align:right\">").append(esc(vnd(l.unitPrice())))
-                    .append("</td><td style=\"text-align:right\">").append(esc(vnd(l.lineTotal())))
-                    .append("</td></tr>");
-        }
-        h.append("</table>");
+        linesTable(h, d.lines());
         h.append("<p style=\"text-align:right\">Subtotal: ").append(esc(vnd(d.subtotal()))).append("<br>");
         if (d.tax() != null && d.tax().signum() > 0) {
             h.append("Tax: ").append(esc(vnd(d.tax()))).append("<br>");
@@ -305,7 +386,90 @@ public class EmailService {
         if (isCash(d) && d.change() != null && d.change().signum() > 0) {
             h.append("<br>Change given: ").append(esc(vnd(d.change())));
         }
-        h.append("</p>").append("<p style=\"color:#6b645b\">Thank you for dining with us!</p>").append(pageEnd());
+        h.append("</p>");
+        note(h, "Thank you for dining with us!");
+        h.append(pageEnd());
+        return new Mail(to, subject, t.toString(), h.toString());
+    }
+
+    Mail buildOrderPlacedMail(OrderData d) {
+        String subject = "Order received – " + d.orderCode();
+        String kind = d.isDelivery() ? "delivery" : "takeaway";
+        String orderedAt = d.orderedAt() != null ? d.orderedAt().atZoneSameInstant(ZONE).format(DATE_TIME) : "";
+        String next = d.isDelivery()
+                ? "We will email you again when your order is on its way."
+                : "We will email you again when your order is ready for pickup.";
+
+        StringBuilder t = new StringBuilder();
+        t.append(restaurant).append(" – order received\n\n");
+        t.append("Hello ").append(nullToEmpty(d.greetingName())).append(",\n");
+        t.append("we have received your ").append(kind).append(" order.\n\n");
+        t.append("Order: ").append(d.orderCode()).append('\n');
+        if (!orderedAt.isEmpty()) {
+            t.append("Placed: ").append(orderedAt).append('\n');
+        }
+        if (d.isDelivery() && d.deliveryAddress() != null) {
+            t.append("Deliver to: ").append(d.deliveryAddress()).append('\n');
+        }
+        if (d.note() != null && !d.note().isBlank()) {
+            t.append("Note: ").append(d.note()).append('\n');
+        }
+        t.append('\n');
+        linesText(t, d.lines());
+        t.append("\nTotal: ").append(vnd(d.total())).append("\n\n").append(next).append('\n');
+
+        StringBuilder h = new StringBuilder();
+        h.append(pageStart(restaurant + " – order received"));
+        h.append("<p>Hello <strong>").append(esc(d.greetingName())).append("</strong>, we have received your ")
+                .append(kind).append(" order.</p>");
+        h.append("<table style=\"border-collapse:collapse;width:100%\">");
+        row(h, "Order", d.orderCode());
+        if (!orderedAt.isEmpty()) {
+            row(h, "Placed", orderedAt);
+        }
+        if (d.isDelivery() && d.deliveryAddress() != null) {
+            row(h, "Deliver to", d.deliveryAddress());
+        }
+        if (d.note() != null && !d.note().isBlank()) {
+            row(h, "Note", d.note());
+        }
+        h.append("</table><br>");
+        linesTable(h, d.lines());
+        h.append("<p style=\"text-align:right\"><strong>Total: ").append(esc(vnd(d.total()))).append("</strong></p>");
+        note(h, next);
+        h.append(pageEnd());
+        return new Mail(d.customerEmail().trim(), subject, t.toString(), h.toString());
+    }
+
+    Mail buildOrderReadyMail(OrderData d) {
+        boolean delivery = d.isDelivery();
+        String subject = (delivery ? "Your order is on its way – " : "Your order is ready for pickup – ") + d.orderCode();
+        String message = delivery
+                ? "your order has left the kitchen and is on its way to you."
+                : "your order is ready. Please come to the counter and show this order code.";
+
+        StringBuilder t = new StringBuilder();
+        t.append(restaurant).append(delivery ? " – order on its way\n\n" : " – order ready\n\n");
+        t.append("Hello ").append(nullToEmpty(d.greetingName())).append(",\n").append(message).append("\n\n");
+        t.append("Order: ").append(d.orderCode()).append('\n');
+        if (delivery && d.deliveryAddress() != null) {
+            t.append("Deliver to: ").append(d.deliveryAddress()).append('\n');
+        }
+        t.append("Total: ").append(vnd(d.total())).append('\n');
+
+        StringBuilder h = new StringBuilder();
+        h.append(pageStart(restaurant + (delivery ? " – order on its way" : " – order ready")));
+        h.append("<p>Hello <strong>").append(esc(d.greetingName())).append("</strong>, ")
+                .append(esc(message)).append("</p>");
+        h.append("<table style=\"border-collapse:collapse;width:100%\">");
+        row(h, "Order", d.orderCode());
+        if (delivery && d.deliveryAddress() != null) {
+            row(h, "Deliver to", d.deliveryAddress());
+        }
+        row(h, "Total", vnd(d.total()));
+        h.append("</table>");
+        note(h, "Thank you for ordering from us!");
+        h.append(pageEnd());
         return new Mail(d.customerEmail().trim(), subject, t.toString(), h.toString());
     }
 
@@ -315,30 +479,12 @@ public class EmailService {
         return d.method() != null && d.method().equalsIgnoreCase("CASH");
     }
 
-    private String pageStart(String title) {
-        return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>" + esc(title)
-                + "</title></head><body style=\"font-family:Arial,sans-serif;color:#1f1b16;max-width:560px;margin:0 auto;padding:16px\">"
-                + "<h2 style=\"margin:0 0 12px\">" + esc(title) + "</h2>";
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
     }
 
-    private static String pageEnd() {
-        return "</body></html>";
-    }
-
-    private static void row(StringBuilder h, String label, String value) {
-        h.append("<tr><td style=\"padding:4px 8px 4px 0;color:#6b645b\">").append(esc(label))
-                .append("</td><td style=\"padding:4px 0\"><strong>").append(esc(value)).append("</strong></td></tr>");
-    }
-
-    /** Every user-supplied value goes through here before it enters HTML. */
-    static String esc(String s) {
-        return s == null ? "" : HtmlUtils.htmlEscape(s);
-    }
-
-    static String vnd(BigDecimal amount) {
-        BigDecimal v = amount == null ? BigDecimal.ZERO : amount;
-        NumberFormat nf = NumberFormat.getIntegerInstance(Locale.of("vi", "VN"));
-        return nf.format(v.setScale(0, java.math.RoundingMode.HALF_UP)) + " ₫";
+    private static String nullToEmpty(String s) {
+        return s == null ? "" : s;
     }
 
     private static BigDecimal money(BigDecimal v) {
@@ -365,5 +511,4 @@ public class EmailService {
         }
         return null;
     }
-
 }

@@ -57,6 +57,24 @@ class PosServiceReceiptEventTests {
     }
 
     @Test
+    void typedReceiptEmailTravelsWithTheEvent() {
+        givenOrder("SERVED", "UNPAID");
+
+        pos.payOrder(ORDER_ID, "CARD", null, "  walkin@x.com ");
+
+        verify(events).publishEvent(new OrderPaidEvent(ORDER_ID, "walkin@x.com"));
+    }
+
+    @Test
+    void blankReceiptEmailFallsBackToTheAccountAddress() {
+        givenOrder("SERVED", "UNPAID");
+
+        pos.payOrder(ORDER_ID, "CARD", null, "   ");
+
+        verify(events).publishEvent(new OrderPaidEvent(ORDER_ID, null));
+    }
+
+    @Test
     void closedOrderPublishesNothing() {
         givenOrder("COMPLETED", "PAID");
 

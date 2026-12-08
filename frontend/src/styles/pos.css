@@ -558,6 +558,11 @@
 
 .cash-calculator label { font-size: 0.82rem; font-weight: 600; display: block; margin-bottom: 8px; }
 
+.receipt-email-field { margin-bottom: 20px; }
+.receipt-email-field label { font-size: 0.82rem; font-weight: 600; display: block; }
+.receipt-email-field .cash-input { margin-bottom: 4px; }
+.receipt-email-field p { margin: 0; font-size: 0.8rem; color: var(--tomato); }
+
 .quick-amount-pills {
   display: flex;
   flex-wrap: wrap;

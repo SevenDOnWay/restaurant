@@ -383,6 +383,12 @@ public class PosService {
 
     @Transactional
     public PayOrderResponse payOrder(Long orderId, String method, BigDecimal amountReceived) {
+        return payOrder(orderId, method, amountReceived, null);
+    }
+
+    /** @param receiptEmail where to email the receipt; blank means the customer's account address (if any) */
+    @Transactional
+    public PayOrderResponse payOrder(Long orderId, String method, BigDecimal amountReceived, String receiptEmail) {
         String paymentMethod = method != null ? method.toUpperCase() : "CASH";
         if (!PAYMENT_METHODS.contains(paymentMethod)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid payment method");
@@ -425,7 +431,8 @@ public class PosService {
         orderWorkflow.releaseTableIfFree(order.get("table_id"));
 
         // The receipt goes out only after this transaction commits (see EmailEventListener).
-        events.publishEvent(new OrderPaidEvent(orderId));
+        String toEmail = receiptEmail != null && !receiptEmail.isBlank() ? receiptEmail.trim() : null;
+        events.publishEvent(new OrderPaidEvent(orderId, toEmail));
 
         return new PayOrderResponse(getUnpaidOrders(), getTables());
     }

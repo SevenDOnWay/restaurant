@@ -63,12 +63,13 @@ export async function payOrder(
   orderId: string,
   paymentMethod: PaymentMethod,
   amountReceived?: number,
+  customerEmail?: string,
 ): Promise<{ unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] }> {
   return await api<{ unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] }>(
     `/pos/orders/${orderId}/pay`,
     {
       method: 'POST',
-      body: JSON.stringify({ paymentMethod, amountReceived }),
+      body: JSON.stringify({ paymentMethod, amountReceived, customerEmail }),
     },
   )
 }

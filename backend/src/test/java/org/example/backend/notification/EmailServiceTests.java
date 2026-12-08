@@ -26,6 +26,7 @@ import org.example.backend.booking.repository.RestaurantTableRepository;
 import org.example.backend.notification.EmailService.BookingData;
 import org.example.backend.notification.EmailService.Line;
 import org.example.backend.notification.EmailService.Mail;
+import org.example.backend.notification.EmailService.OrderData;
 import org.example.backend.notification.EmailService.ReceiptData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,6 +65,17 @@ class EmailServiceTests {
                 method, new BigDecimal("200000"), change);
     }
 
+    private static OrderData order(String type, String email) {
+        return new OrderData("ORD-20261210-0007", type, email, "Thanh", OffsetDateTime.of(2026, 12, 10, 5, 30, 0, 0, ZoneOffset.UTC),
+                List.of(new Line("Banh mi", 2, new BigDecimal("30000"), new BigDecimal("60000"))),
+                new BigDecimal("60000"), new BigDecimal("4800"), new BigDecimal("64800"),
+                "DELIVERY".equals(type) ? "Lan" : null, "DELIVERY".equals(type) ? "12 Le Loi, Q1" : null, "No chili");
+    }
+
+    private String sentTo(ArgumentCaptor<MimeMessage> sent) throws Exception {
+        return sent.getValue().getRecipients(Message.RecipientType.TO)[0].toString();
+    }
+
     // ---- content
 
     @Test
@@ -79,7 +91,7 @@ class EmailServiceTests {
 
     @Test
     void receiptMailHasOrderCodeLinesAndTotals() {
-        Mail mail = service(true, "user").buildReceiptMail(receipt("a@x.com", "CASH", new BigDecimal("60000")));
+        Mail mail = service(true, "user").buildReceiptMail("a@x.com", receipt("a@x.com", "CASH", new BigDecimal("60000")));
         assertEquals("Your receipt – Order ORD-1001", mail.subject());
         assertTrue(mail.html().contains("ORD-1001"));
         assertTrue(mail.html().contains("Pho bo"));
@@ -90,7 +102,7 @@ class EmailServiceTests {
 
     @Test
     void noChangeLineForCardPayments() {
-        Mail mail = service(true, "user").buildReceiptMail(receipt("a@x.com", "CARD", BigDecimal.ZERO));
+        Mail mail = service(true, "user").buildReceiptMail("a@x.com", receipt("a@x.com", "CARD", BigDecimal.ZERO));
         assertFalse(mail.html().contains("Change given"));
         assertFalse(mail.text().contains("Change given"));
     }
@@ -130,7 +142,7 @@ class EmailServiceTests {
         EmailService svc = service(true, "user");
         doReturn(receipt("c@x.com", "CASH", new BigDecimal("60000"))).when(svc).loadReceipt(1L);
 
-        svc.sendOrderReceipt(1L);
+        svc.sendOrderReceipt(1L, null);
 
         ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mailSender).send(sent.capture());
@@ -142,7 +154,7 @@ class EmailServiceTests {
     void walkInOrderSendsNothing() {
         EmailService svc = service(true, "user");
         doReturn(receipt(null, "CASH", BigDecimal.ZERO)).when(svc).loadReceipt(1L);
-        svc.sendOrderReceipt(1L);
+        svc.sendOrderReceipt(1L, null);
         verify(mailSender, never()).send(any(MimeMessage.class));
     }
 
@@ -159,7 +171,7 @@ class EmailServiceTests {
     void databaseFailureNeverReachesTheCaller() {
         EmailService svc = service(true, "user");
         doThrow(new IllegalStateException("db down")).when(svc).loadReceipt(1L);
-        assertDoesNotThrow(() -> svc.sendOrderReceipt(1L));
+        assertDoesNotThrow(() -> svc.sendOrderReceipt(1L, null));
         verify(mailSender, never()).send(any(MimeMessage.class));
     }
 
@@ -171,5 +183,115 @@ class EmailServiceTests {
         }
         verify(mailSender, never()).send(any(MimeMessage.class));
         verify(mailSender, never()).createMimeMessage();
+    }
+
+    // ---- receipt address typed at the till
+
+    @Test
+    void receiptGoesToTypedAddressBeforeAccountAddress() throws Exception {
+        EmailService svc = service(true, "user");
+        doReturn(receipt("account@x.com", "CARD", BigDecimal.ZERO)).when(svc).loadReceipt(1L);
+
+        svc.sendOrderReceipt(1L, "  walkin@x.com ");
+
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(sent.capture());
+        assertEquals("walkin@x.com", sentTo(sent));
+    }
+
+    @Test
+    void walkInOrderWithTypedAddressGetsReceipt() throws Exception {
+        EmailService svc = service(true, "user");
+        doReturn(receipt(null, "CASH", BigDecimal.ZERO)).when(svc).loadReceipt(1L);
+
+        svc.sendOrderReceipt(1L, "walkin@x.com");
+
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(sent.capture());
+        assertEquals("walkin@x.com", sentTo(sent));
+    }
+
+    // ---- order received (checkout)
+
+    @Test
+    void deliveryOrderPlacedMailHasAddressLinesAndTotal() {
+        Mail mail = service(true, "user").buildOrderPlacedMail(order("DELIVERY", "c@x.com"));
+        assertEquals("c@x.com", mail.to());
+        assertEquals("Order received – ORD-20261210-0007", mail.subject());
+        assertTrue(mail.html().contains("Lan"), "greets the recipient");
+        assertTrue(mail.html().contains("12 Le Loi, Q1"));
+        assertTrue(mail.html().contains("Banh mi"));
+        assertTrue(mail.html().contains("64.800 ₫"));
+        assertTrue(mail.text().contains("10/12/2026 12:30"), mail.text()); // restaurant time zone
+        assertTrue(mail.text().contains("on its way"));
+    }
+
+    @Test
+    void takeawayOrderPlacedMailMentionsPickup() {
+        Mail mail = service(true, "user").buildOrderPlacedMail(order("TAKEAWAY", "c@x.com"));
+        assertTrue(mail.text().contains("takeaway order"));
+        assertTrue(mail.text().contains("ready for pickup"));
+        assertFalse(mail.text().contains("Deliver to"));
+    }
+
+    @Test
+    void orderPlacedIsSentToTheCustomer() throws Exception {
+        EmailService svc = service(true, "user");
+        doReturn(order("TAKEAWAY", "c@x.com")).when(svc).loadOrder(9L);
+
+        svc.sendOrderPlaced(9L);
+
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(sent.capture());
+        assertEquals("c@x.com", sentTo(sent));
+    }
+
+    @Test
+    void orderPlacedWithoutEmailSendsNothing() {
+        EmailService svc = service(true, "user");
+        doReturn(order("TAKEAWAY", null)).when(svc).loadOrder(9L);
+        svc.sendOrderPlaced(9L);
+        verify(mailSender, never()).send(any(MimeMessage.class));
+    }
+
+    // ---- order ready
+
+    @Test
+    void readyMailSubjectDependsOnOrderType() {
+        EmailService svc = service(true, "user");
+        assertEquals("Your order is ready for pickup – ORD-20261210-0007",
+                svc.buildOrderReadyMail(order("TAKEAWAY", "c@x.com")).subject());
+        Mail delivery = svc.buildOrderReadyMail(order("DELIVERY", "c@x.com"));
+        assertEquals("Your order is on its way – ORD-20261210-0007", delivery.subject());
+        assertTrue(delivery.html().contains("12 Le Loi, Q1"));
+    }
+
+    @Test
+    void readyNoticeIsSentForTakeaway() throws Exception {
+        EmailService svc = service(true, "user");
+        doReturn(order("TAKEAWAY", "c@x.com")).when(svc).loadOrder(9L);
+
+        svc.sendOrderReady(9L);
+
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(sent.capture());
+        assertTrue(sent.getValue().getSubject().contains("ready for pickup"));
+    }
+
+    @Test
+    void dineInOrderGetsNoReadyNotice() {
+        EmailService svc = service(true, "user");
+        doReturn(order("DINE_IN", "c@x.com")).when(svc).loadOrder(9L);
+        svc.sendOrderReady(9L);
+        verify(mailSender, never()).send(any(MimeMessage.class));
+    }
+
+    @Test
+    void newMailsNeverThrowWhenTheDatabaseFails() {
+        EmailService svc = service(true, "user");
+        doThrow(new IllegalStateException("db down")).when(svc).loadOrder(9L);
+        assertDoesNotThrow(() -> svc.sendOrderPlaced(9L));
+        assertDoesNotThrow(() -> svc.sendOrderReady(9L));
+        verify(mailSender, never()).send(any(MimeMessage.class));
     }
 }
