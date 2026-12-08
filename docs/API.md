@@ -161,7 +161,7 @@ Each customer has one active cart. Every call returns the updated `CartResponse`
 | DELETE | `/api/cart/items/{menuItemId}` | – |
 | PATCH | `/api/cart` | `{ orderType: "TAKEAWAY" \| "DELIVERY", note }` |
 | DELETE | `/api/cart` | – (empties the cart) |
-| POST | `/api/cart/checkout` | `{ recipientName, recipientPhone, deliveryAddress }` (optional) |
+| POST | `/api/cart/checkout` | `{ recipientName, recipientPhone, deliveryAddress }` (optional). Deducts recipe stock; `409` when an ingredient is short (see Stock) |
 
 Checkout returns `201` with `{ orderId, orderCode, orderType, status, totalAmount, message }`.
 
@@ -174,9 +174,9 @@ Checkout returns `201` with `{ orderId, orderCode, orderType, status, totalAmoun
 | GET | `/api/pos/reservations` | – | All reservations, by start time |
 | POST | `/api/pos/reservations/{id}/seat` | `{ tableNumber }` | Seat a reservation at a table |
 | GET | `/api/pos/orders/unpaid` | – | Open orders, each with `status` and `cancellable` |
-| POST | `/api/pos/orders` | `CreateOrderRequest` | `201`. Opens a dine-in order or adds dishes to the table's open order |
+| POST | `/api/pos/orders` | `CreateOrderRequest` | `201`. Opens a dine-in order or adds dishes to the table's open order. Deducts recipe stock; `409` when an ingredient is short (see Stock) |
 | POST | `/api/pos/orders/{id}/pay` | `{ paymentMethod, amountReceived }` | Completes the order and frees the table |
-| POST | `/api/pos/orders/{id}/cancel` | – | Only while the kitchen has not started; otherwise `409` |
+| POST | `/api/pos/orders/{id}/cancel` | – | Only while the kitchen has not started; otherwise `409`. Gives the order's stock back |
 
 ```jsonc
 // CreateOrderRequest
@@ -212,7 +212,7 @@ The stream needs the `Authorization` header, so browsers read it with `fetch` in
 | POST | `/api/ingredients` | `201` |
 | PUT | `/api/ingredients/{id}` | |
 | DELETE | `/api/ingredients/{id}` | `204` |
-| POST | `/api/ingredients/{id}/adjust` | `{ type, quantity, note }`. `type`: `INITIAL`, `RESTOCK`, `WASTE`, `ADJUSTMENT`, `USAGE` |
+| POST | `/api/ingredients/{id}/adjust` | `{ type, quantity, note }`. `type`: `RESTOCK`, `WASTE`, `ADJUSTMENT` (`INITIAL`, `USAGE` and `RETURN` are written by the system) |
 | GET | `/api/ingredients/{id}/transactions` | Paged stock-movement history (default size 10) |
 | GET | `/api/inventory/items` | Simple stock list |
 | POST | `/api/inventory/items/{id}/restock` | `{ amount }` |
@@ -223,6 +223,19 @@ The stream needs the `Authorization` header, so browsers read it with `fetch` in
   "stockQuantity": 20, "reorderLevel": 5, "costPerUnit": 30000,
   "supplierId": 2, "active": true }
 ```
+
+### Stock
+
+- Stock moves when an order is **placed** (POS order or cart checkout), not when the kitchen
+  cooks it. Every non-optional recipe line of every new item is deducted in the same
+  transaction; if any ingredient is short the whole order is rejected with `409`
+  (`Not enough Beef sirloin for "Pho bo" (need 0.300 kg, available 0.200 kg)`) and nothing
+  reaches the kitchen. Orders are therefore served first placed, first served.
+- Each deduction is a `USAGE` movement linked to its order item (`orderItemId` in the
+  transaction history). Cancelling an order writes matching `RETURN` movements.
+- Quantities keep 3 decimals. Recipe units convert to the ingredient's unit (g↔kg, ml↔l, same
+  unit); the database rejects recipe lines that cannot convert or come to less than 0.001
+  stock units.
 
 ## Dashboard — `/api/dashboard` (ADMIN, MANAGER)
 

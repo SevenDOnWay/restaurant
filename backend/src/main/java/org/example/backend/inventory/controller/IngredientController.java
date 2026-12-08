@@ -111,7 +111,7 @@ public class IngredientController {
         service.delete(id, auth.getName());
     }
 
-    @Operation(summary = "Record a stock movement", description = "type: INITIAL, RESTOCK, WASTE, ADJUSTMENT or USAGE. Writes an inventory transaction.")
+    @Operation(summary = "Record a stock movement", description = "type: RESTOCK, WASTE or ADJUSTMENT. INITIAL, USAGE and RETURN are written by the system and rejected here. Writes an inventory transaction.")
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "404", description = "Ingredient not found")
     @ApiResponse(responseCode = "409", description = "Stock would go below zero")

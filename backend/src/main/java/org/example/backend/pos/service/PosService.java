@@ -1,6 +1,7 @@
 package org.example.backend.pos.service;
 
 import org.example.backend.kitchen.service.KitchenService;
+import org.example.backend.inventory.service.StockGuardService;
 import org.example.backend.order.OrderStatus;
 import org.example.backend.order.OrderTransitions;
 import org.example.backend.order.OrderWorkflow;
@@ -32,11 +33,13 @@ public class PosService {
     private final JdbcTemplate jdbcTemplate;
     private final KitchenService kitchenService;
     private final OrderWorkflow orderWorkflow;
+    private final StockGuardService stockGuard;
 
-    public PosService(JdbcTemplate jdbcTemplate, KitchenService kitchenService, OrderWorkflow orderWorkflow) {
+    public PosService(JdbcTemplate jdbcTemplate, KitchenService kitchenService, OrderWorkflow orderWorkflow, StockGuardService stockGuard) {
         this.jdbcTemplate = jdbcTemplate;
         this.kitchenService = kitchenService;
         this.orderWorkflow = orderWorkflow;
+        this.stockGuard = stockGuard;
     }
 
     /** Opens a dine-in order for a table, or adds dishes to the order that is already open. */
@@ -74,16 +77,16 @@ public class PosService {
             lines.add(new NewLine(item.menuItemId(), item.quantity(), prices.get(0), lineTotal));
             added = added.add(lineTotal);
         }
-        BigDecimal addedTax = added.multiply(TAX_RATE).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal addedTotal = added.add(addedTax);
-
-        Long userId = findUserId(userEmail);
+        // Lock order: table -> order -> ingredients (StockGuardService locks ingredients last).
         List<Long> openOrders = jdbcTemplate.query(
             "SELECT id FROM orders WHERE table_id = ? AND payment_status = 'UNPAID' AND status NOT IN ('CANCELLED', 'COMPLETED') ORDER BY ordered_at ASC LIMIT 1 FOR UPDATE",
             (rs, rowNum) -> rs.getLong("id"),
             request.tableId()
         );
+        BigDecimal addedTax = added.multiply(TAX_RATE).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal addedTotal = added.add(addedTax);
 
+        Long userId = findUserId(userEmail);
         Long orderId;
         if (openOrders.isEmpty()) {
             orderId = insertRow("orders", true,
@@ -115,8 +118,9 @@ public class PosService {
             );
         }
 
+        List<Long> newItemIds = new ArrayList<>();
         for (NewLine line : lines) {
-            insertRow("order_items", false,
+            newItemIds.add(insertRow("order_items", true,
                 col("order_id", orderId),
                 col("menu_item_id", line.menuItemId()),
                 col("quantity", line.quantity()),
@@ -124,8 +128,11 @@ public class PosService {
                 col("line_total", line.lineTotal()),
                 raw("created_at", "NOW()"),
                 raw("updated_at", "NOW()")
-            );
+            ));
         }
+        // Deduct the recipe stock now, so only orders the pantry can cover reach the kitchen.
+        // A shortage throws 409 and rolls back the whole order.
+        stockGuard.consumeForOrderItems(newItemIds, userId);
 
         jdbcTemplate.update(
             "UPDATE restaurant_tables SET status = 'OCCUPIED', updated_at = NOW() WHERE id = ?",
