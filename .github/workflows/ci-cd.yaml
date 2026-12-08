@@ -38,11 +38,78 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-  # 2. Test the production Docker image (the exact container deployed to Render)
+  # 2. Backend tests against a throwaway Postgres loaded from database/schema.sql + seed-data.sql.
+  #    Never points at Neon: there is no .env in CI, and the datasource comes from the env below.
+  backend:
+    name: Backend (Tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ./backend
+
+    services:
+      postgres:
+        # Same image and credentials as the "local" profile in docker-compose.yml
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: restaurant
+          POSTGRES_USER: restaurant
+          POSTGRES_PASSWORD: restaurant
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restaurant -d restaurant"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/restaurant
+      SPRING_DATASOURCE_USERNAME: restaurant
+      SPRING_DATASOURCE_PASSWORD: restaurant
+      # CI-only value, signs tokens for the test run and nothing else
+      APP_JWT_SECRET: ci-only-jwt-secret-that-is-at-least-32-characters-long
+      APP_API_DOCS_PUBLIC: "false"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      # psql from the service container itself, so the client matches the server (pg 18)
+      - name: Load schema and seed data
+        working-directory: .
+        run: |
+          for f in database/schema.sql database/seed-data.sql; do
+            echo "Loading $f"
+            docker exec -i ${{ job.services.postgres.id }} \
+              psql -U restaurant -d restaurant -v ON_ERROR_STOP=1 -q < "$f" > /dev/null
+          done
+
+      - name: Run tests
+        run: bash ./mvnw -B test
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-surefire-reports
+          path: backend/target/surefire-reports/
+          retention-days: 7
+
+  # 3. Test the production Docker image (the exact container deployed to Render)
   docker-build:
     name: Verify Docker Container Build
     runs-on: ubuntu-latest
-    needs: frontend
+    needs: [frontend, backend]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
