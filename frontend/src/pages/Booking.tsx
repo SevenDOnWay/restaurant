@@ -12,6 +12,7 @@ type BookingForm = {
   guests: number
   area: string
   phone: string
+  email: string
   note: string
 }
 
@@ -65,6 +66,7 @@ export default function Booking({ openAuth }: Props) {
     guests: 2,
     area: 'Anywhere',
     phone: '',
+    email: '',
     note: '',
   })
   const [result, setResult] = useState<BookingResult | null>(null)
@@ -110,6 +112,7 @@ export default function Booking({ openAuth }: Props) {
       guests: 2,
       area: 'Anywhere',
       phone: '',
+      email: '',
       note: '',
     })
   }
@@ -136,6 +139,8 @@ export default function Booking({ openAuth }: Props) {
           guests: data.guests,
           area: data.area,
           phone: cleanedPhone,
+          // Logged-in users get the mail at their account address; guests may add one.
+          email: user ? undefined : data.email.trim() || undefined,
           note: data.note.trim() || undefined,
         }),
       })
@@ -329,6 +334,21 @@ export default function Booking({ openAuth }: Props) {
               {fieldErrors.phone && <p className="field-error" role="alert">{fieldErrors.phone}</p>}
             </div>
           </div>
+
+          {!user && (
+            <div className="field">
+              <label htmlFor="email">Email (optional)</label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="We'll send your confirmation here"
+                value={form.email}
+                onChange={e => update({ email: e.target.value })}
+              />
+              {fieldErrors.email && <p className="field-error" role="alert">{fieldErrors.email}</p>}
+            </div>
+          )}
 
           <div className="field">
             <label htmlFor="note">Note for the kitchen</label>

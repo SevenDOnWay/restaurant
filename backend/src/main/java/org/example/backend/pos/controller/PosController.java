@@ -1,3 +1,4 @@
+
 package org.example.backend.pos.controller;
 
 import org.example.backend.pos.dto.*;
@@ -33,9 +34,8 @@ public class PosController {
     @Operation(summary = "Set table status", description = "AVAILABLE, OCCUPIED or RESERVED; any other value sets OUT_OF_SERVICE. Returns all tables.")
     @PatchMapping("/tables/{id}/status")
     public List<TableDto> updateTableStatus(
-        @PathVariable Long id,
-        @RequestBody TableStatusRequest request
-    ) {
+            @PathVariable Long id,
+            @RequestBody TableStatusRequest request) {
         return posService.updateTableStatus(id, request.status());
     }
 
@@ -48,9 +48,8 @@ public class PosController {
     @Operation(summary = "Seat a reservation", description = "Assigns the reservation to a table and marks it occupied.")
     @PostMapping("/reservations/{id}/seat")
     public SeatReservationResponse seatReservation(
-        @PathVariable Long id,
-        @RequestBody SeatReservationRequest request
-    ) {
+            @PathVariable Long id,
+            @RequestBody SeatReservationRequest request) {
         return posService.seatReservation(id, request.tableNumber());
     }
 
@@ -67,22 +66,25 @@ public class PosController {
     @PostMapping("/orders")
     @ResponseStatus(HttpStatus.CREATED)
     public TableOrderResponse createOrder(
-        @Valid @RequestBody CreateOrderRequest request,
-        Authentication authentication
-    ) {
+            @Valid @RequestBody CreateOrderRequest request,
+            Authentication authentication) {
         return posService.createOrder(request, authentication.getName());
     }
 
-    @Operation(summary = "Settle the bill", description = "paymentMethod: CASH, CARD, BANK_TRANSFER or E_WALLET (default CASH). Completes the order and frees the table. Returns the refreshed unpaid orders and tables.")
+    @Operation(summary = "Settle the bill", description = "paymentMethod: CASH, CARD, BANK_TRANSFER or E_WALLET (default CASH). Optional customerEmail: where to email the receipt (default: the customer account email, if any). Completes the order and frees the table. Returns the refreshed unpaid orders and tables.")
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "404", description = "Order not found")
     @ApiResponse(responseCode = "409", description = "Order is already closed")
     @PostMapping("/orders/{id}/pay")
     public PayOrderResponse payOrder(
-        @PathVariable Long id,
-        @RequestBody PaymentRequest request
-    ) {
-        return posService.payOrder(id, request.paymentMethod(), request.amountReceived());
+            @PathVariable Long id,
+            @Valid @RequestBody PaymentRequest request) {
+        return posService.payOrder(
+                id,
+                request.paymentMethod(),
+                request.amountReceived(),
+                request.customerEmail()
+        );
     }
 
     @Operation(summary = "Cancel an order", description = "Only while the kitchen has not started any item. Frees the table. Returns the refreshed unpaid orders and tables.")

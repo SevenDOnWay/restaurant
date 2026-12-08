@@ -5,7 +5,12 @@ type Props = {
   order: UnpaidOrder | null
   onClose: () => void
   /** Resolves to false when the server rejects the payment. */
-  onConfirmPayment: (orderId: string, method: PaymentMethod, amountReceived: number) => Promise<boolean>
+  onConfirmPayment: (
+    orderId: string,
+    method: PaymentMethod,
+    amountReceived: number,
+    customerEmail?: string,
+  ) => Promise<boolean>
 }
 
 export default function PaymentModal({ order, onClose, onConfirmPayment }: Props) {
@@ -13,10 +18,14 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
   const [cashTendered, setCashTendered] = useState<number>(order?.total ?? 0)
   const [isProcessing, setIsProcessing] = useState(false)
   const [receiptSuccess, setReceiptSuccess] = useState(false)
+  const [receiptEmail, setReceiptEmail] = useState('')
 
   if (!order) return null
 
   const changeDue = Math.max(0, cashTendered - order.total)
+  const trimmedEmail = receiptEmail.trim()
+  // Same rule the browser uses for type="email"; the server checks it again.
+  const emailInvalid = trimmedEmail !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
 
   const quickAmounts = [
     Math.ceil(order.total / 10000) * 10000,
@@ -29,7 +38,7 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
   const handlePay = async () => {
     setIsProcessing(true)
     const received = selectedMethod === 'CASH' ? cashTendered : order.total
-    const paid = await onConfirmPayment(order.orderId, selectedMethod, received)
+    const paid = await onConfirmPayment(order.orderId, selectedMethod, received, trimmedEmail || undefined)
     setIsProcessing(false)
     if (paid) setReceiptSuccess(true)
   }
@@ -56,6 +65,7 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
             {selectedMethod === 'CASH' && cashTendered > order.total && (
               <div className="change-alert">Change Returned: {changeDue.toLocaleString('vi-VN')}₫</div>
             )}
+            {trimmedEmail && <p>Receipt will be emailed to <strong>{trimmedEmail}</strong>.</p>}
             <small>Order #{order.orderId} is closed.</small>
             <button type="button" className="btn-confirm-pay" onClick={onClose}>Done</button>
           </div>
@@ -125,6 +135,22 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
               </div>
             )}
 
+            {/* Optional receipt email */}
+            <div className="receipt-email-field">
+              <label htmlFor="receipt-email">Email receipt to (optional):</label>
+              <input
+                id="receipt-email"
+                className="cash-input"
+                type="email"
+                autoComplete="off"
+                placeholder="customer@example.com"
+                value={receiptEmail}
+                onChange={e => setReceiptEmail(e.target.value)}
+                aria-invalid={emailInvalid}
+              />
+              {emailInvalid && <p className="text-danger" role="alert">Enter a valid email address.</p>}
+            </div>
+
             {/* Action buttons */}
             <div className="modal-actions-row">
               <button type="button" className="btn-cancel" onClick={onClose}>
@@ -133,7 +159,7 @@ export default function PaymentModal({ order, onClose, onConfirmPayment }: Props
               <button
                 type="button"
                 className="btn-confirm-pay"
-                disabled={isProcessing || (selectedMethod === 'CASH' && cashTendered < order.total)}
+                disabled={isProcessing || emailInvalid || (selectedMethod === 'CASH' && cashTendered < order.total)}
                 onClick={handlePay}
               >
                 {isProcessing ? 'Processing...' : `Confirm & Close Bill (${order.total.toLocaleString('vi-VN')}₫)`}

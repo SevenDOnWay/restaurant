@@ -155,10 +155,15 @@ export default function CashierPOS() {
     }
   }
 
-  async function handleConfirmPayment(orderId: string, method: PaymentMethod, amountReceived: number) {
+  async function handleConfirmPayment(
+    orderId: string,
+    method: PaymentMethod,
+    amountReceived: number,
+    customerEmail?: string,
+  ) {
     try {
       const paidTableId = tables.find(t => t.unpaidOrderId === orderId)?.id
-      const result = await payOrder(orderId, method, amountReceived)
+      const result = await payOrder(orderId, method, amountReceived, customerEmail)
       setUnpaidOrders(result.unpaidOrders)
       setTables(result.tables)
       if (paidTableId) {
@@ -168,7 +173,7 @@ export default function CashierPOS() {
           return next
         })
       }
-      showNotice(`Order #${orderId} marked PAID via ${method}`)
+      showNotice(`Order #${orderId} marked PAID via ${method}${customerEmail ? ` · receipt to ${customerEmail}` : ''}`)
       return true
     } catch (err) {
       showNotice(`Payment Error: ${getErrorMessage(err, 'Payment failed')}`)

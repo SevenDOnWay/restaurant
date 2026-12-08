@@ -2,6 +2,8 @@ package org.example.backend.kitchen.service;
 
 import org.example.backend.kitchen.dto.KitchenLineItemDto;
 import org.example.backend.kitchen.dto.KitchenTicketDto;
+import org.example.backend.notification.NotificationEvents.OrderReadyEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -20,10 +22,13 @@ public class KitchenService {
 
     private final JdbcTemplate jdbcTemplate;
     private final KitchenSseService kitchenSseService;
+    private final ApplicationEventPublisher events;
 
-    public KitchenService(JdbcTemplate jdbcTemplate, KitchenSseService kitchenSseService) {
+    public KitchenService(JdbcTemplate jdbcTemplate, KitchenSseService kitchenSseService,
+                          ApplicationEventPublisher events) {
         this.jdbcTemplate = jdbcTemplate;
         this.kitchenSseService = kitchenSseService;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -154,10 +159,13 @@ public class KitchenService {
                     "UPDATE order_items SET kitchen_status = 'READY', started_at = COALESCE(started_at, NOW()), ready_at = GREATEST(NOW(), COALESCE(started_at, NOW())), cook_id = COALESCE(cook_id, ?), updated_by = ? WHERE order_id = ? AND kitchen_status IN ('QUEUED', 'COOKING')",
                     cookId, cookId, orderId
             );
-            jdbcTemplate.update(
-                    "UPDATE orders SET status = 'READY', updated_by = ? WHERE id = ? AND status NOT IN ('CANCELLED', 'COMPLETED')",
+            int nowReady = jdbcTemplate.update(
+                    "UPDATE orders SET status = 'READY', updated_by = ? WHERE id = ? AND status NOT IN ('CANCELLED', 'COMPLETED', 'READY')",
                     cookId, orderId
             );
+            if (nowReady > 0) {
+                events.publishEvent(new OrderReadyEvent(orderId));
+            }
         } else {
             jdbcTemplate.update(
                     "UPDATE order_items SET kitchen_status = 'SERVED', updated_by = ? WHERE order_id = ? AND kitchen_status = 'READY'",
@@ -238,10 +246,14 @@ public class KitchenService {
         long ready = ((Number) counts.get("ready_cnt")).longValue();
 
         if (pending == 0 && ready > 0) {
-            jdbcTemplate.update(
+            int nowReady = jdbcTemplate.update(
                     "UPDATE orders SET status = 'READY' WHERE id = ? AND status IN ('PENDING', 'CONFIRMED', 'PREPARING')",
                     orderId
             );
+            // Only a real change to READY notifies, so re-syncing a ready order sends nothing twice.
+            if (nowReady > 0) {
+                events.publishEvent(new OrderReadyEvent(orderId));
+            }
         } else if (started > 0) {
             jdbcTemplate.update(
                     "UPDATE orders SET status = 'PREPARING' WHERE id = ? AND status IN ('PENDING', 'CONFIRMED', 'READY')",

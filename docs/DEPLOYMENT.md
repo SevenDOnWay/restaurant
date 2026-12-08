@@ -22,6 +22,11 @@ GitHub (master) ──► GitHub Actions CI ──► lint + build frontend, bui
 | `PORT` | no | HTTP port; Render sets it automatically (default `8080`) |
 | `JAVA_OPTS` | no | JVM flags; the image defaults to `-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0` |
 | `DATABASE_URL` | no | libpq URL, used only by `psql` for loading the schema; not read by the app |
+| `MAIL_ENABLED` | no | `true` to send emails; `false` (default) only logs them. See README > Email notifications |
+| `MAIL_HOST`, `MAIL_PORT` | if mail is on | SMTP server, e.g. `smtp.gmail.com` / `587` |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | if mail is on | SMTP login; for Gmail the full address and a 16-letter App password |
+| `MAIL_FROM` | no | Sender address (default `no-reply@restaurant.local`); for Gmail the same Gmail address |
+| `MAIL_RESTAURANT_NAME` | no | Name shown in emails (default `Happy Bites`) |
 
 Locally these live in `.env` (copy `.env.example`). In production, set them in the hosting
 dashboard. `.env` is excluded from git and from the Docker build context.

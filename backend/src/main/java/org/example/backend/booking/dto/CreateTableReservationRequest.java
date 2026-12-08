@@ -1,5 +1,6 @@
 package org.example.backend.booking.dto;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -35,6 +36,16 @@ public record CreateTableReservationRequest(
         String phone,
 
         @Size(max = 1000, message = "Note must be at most 1000 characters")
-        String note
+        String note,
+
+        /** Optional. Only used for guests; logged-in users get the mail at their account address. */
+        @Email(message = "Email address is invalid")
+        @Size(max = 120, message = "Email must be at most 120 characters")
+        String email
 ) {
+        /** Keeps existing callers working: no email. */
+        public CreateTableReservationRequest(String customerName, LocalDate date, LocalTime time, Integer guests,
+                                             String area, String phone, String note) {
+                this(customerName, date, time, guests, area, phone, note, null);
+        }
 }
