@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { getErrorMessage } from '../api'
 import TicketCard from '../components/kitchen/TicketCard'
 import KitchenStatsBar from '../components/kitchen/KitchenStatsBar'
 import KitchenFilters from '../components/kitchen/KitchenFilters'
@@ -7,13 +8,12 @@ import {
   getKitchenTickets,
   advanceLineItemStatus,
   bumpEntireTicket,
-  simulateIncomingTicket,
-  resetKitchenData,
+  subscribeKitchenStream,
 } from '../services/kitchenService'
-import type { KitchenTicket } from '../services/mockData'
+import type { KitchenTicket } from '../types/restaurant'
 
 type FilterStatus = 'ALL_ACTIVE' | 'QUEUED' | 'COOKING' | 'READY'
-type FilterType = 'ALL' | 'DINE_IN' | 'TAKEAWAY'
+type FilterType = 'ALL' | 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'
 
 export default function KitchenKDS() {
   const [tickets, setTickets] = useState<KitchenTicket[]>([])
@@ -21,73 +21,101 @@ export default function KitchenKDS() {
   const [typeFilter, setTypeFilter] = useState<FilterType>('ALL')
   const [newTicketId, setNewTicketId] = useState<string | null>(null)
   const [silentAlertNotice, setSilentAlertNotice] = useState<string | null>(null)
+  const [sseConnected, setSseConnected] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  // Polling settings (5s default, toggleable to 10s)
-  const [pollSeconds, setPollSeconds] = useState<number>(5)
-  const [countdown, setCountdown] = useState<number>(pollSeconds)
-  const intervalRef = useRef<number | null>(null)
+  const knownOrderIdsRef = useRef<Set<string> | null>(null)
+  const alertTimerRef = useRef<number | null>(null)
 
-  function loadTickets() {
-    setTickets(getKitchenTickets())
-  }
+  const applyIncomingTickets = useCallback((incoming: KitchenTicket[]) => {
+    setTickets(incoming)
+    setLoading(false)
+    setError(null)
 
-  useEffect(() => {
-    loadTickets()
+    if (knownOrderIdsRef.current === null) {
+      knownOrderIdsRef.current = new Set(incoming.map(t => t.orderId))
+      return
+    }
+
+    const newlyArrived = incoming.find(t => !knownOrderIdsRef.current!.has(t.orderId))
+    knownOrderIdsRef.current = new Set(incoming.map(t => t.orderId))
+
+    if (newlyArrived) {
+      setNewTicketId(newlyArrived.ticketId)
+      setSilentAlertNotice(
+        `New order #${newlyArrived.ticketId} (${newlyArrived.tableNumber}) arrived!`
+      )
+      if (alertTimerRef.current) clearTimeout(alertTimerRef.current)
+      alertTimerRef.current = window.setTimeout(() => {
+        setNewTicketId(null)
+        setSilentAlertNotice(null)
+      }, 6000)
+    }
   }, [])
 
-  // Smart polling simulation
   useEffect(() => {
-    setCountdown(pollSeconds)
-    if (intervalRef.current) clearInterval(intervalRef.current)
+    const unsubscribe = subscribeKitchenStream({
+      onTickets: applyIncomingTickets,
+      onStatusChange: connected => {
+        setSseConnected(connected)
+        if (connected) setError(null)
+      },
+      onError: msg => setError(msg),
+    })
 
-    intervalRef.current = window.setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          // Poll tick: refresh tickets state
-          loadTickets()
-          return pollSeconds
-        }
-        return prev - 1
-      })
-    }, 1000)
+    // Refresh elapsedMinutes display smoothly every 60s between SSE pushes
+    const minuteTicker = window.setInterval(() => {
+      setTickets(prev =>
+        prev.map(t => ({ ...t, elapsedMinutes: t.elapsedMinutes + 1 }))
+      )
+    }, 60000)
 
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current)
+      unsubscribe()
+      clearInterval(minuteTicker)
+      if (alertTimerRef.current) clearTimeout(alertTimerRef.current)
     }
-  }, [pollSeconds])
+  }, [applyIncomingTickets])
 
-  function handleAdvanceItem(ticketId: string, itemId: string) {
-    const updated = advanceLineItemStatus(ticketId, itemId)
-    setTickets(updated)
+  async function handleSyncNow() {
+    setLoading(true)
+    setError(null)
+    try {
+      const fresh = await getKitchenTickets()
+      applyIncomingTickets(fresh)
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to fetch kitchen tickets'))
+    } finally {
+      setLoading(false)
+    }
   }
 
-  function handleBumpTicket(ticketId: string) {
-    const updated = bumpEntireTicket(ticketId)
-    setTickets(updated)
+  async function handleAdvanceItem(orderId: string, itemId: string) {
+    try {
+      setBusyOrderId(orderId)
+      const updated = await advanceLineItemStatus(itemId)
+      applyIncomingTickets(updated)
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to update dish status'))
+    } finally {
+      setBusyOrderId(null)
+    }
   }
 
-  function handleSimulateIncoming() {
-    const { newTicket, allTickets } = simulateIncomingTicket()
-    setTickets(allTickets)
-    setNewTicketId(newTicket.ticketId)
-    setSilentAlertNotice(`Incoming ticket #${newTicket.ticketId} for Table ${newTicket.tableNumber}`)
-
-    // Clear alert and highlight after 6 seconds
-    setTimeout(() => {
-      setNewTicketId(null)
-      setSilentAlertNotice(null)
-    }, 6000)
+  async function handleBumpTicket(orderId: string) {
+    try {
+      setBusyOrderId(orderId)
+      const updated = await bumpEntireTicket(orderId)
+      applyIncomingTickets(updated)
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to bump ticket'))
+    } finally {
+      setBusyOrderId(null)
+    }
   }
 
-  function handleReset() {
-    const initial = resetKitchenData()
-    setTickets(initial)
-    setNewTicketId(null)
-    setSilentAlertNotice('Kitchen queue reset to default')
-    setTimeout(() => setSilentAlertNotice(null), 3000)
-  }
-
-  // Filter logic
   const filteredTickets = tickets.filter(t => {
     const isReady = t.items.every(i => i.status === 'READY')
 
@@ -102,11 +130,18 @@ export default function KitchenKDS() {
 
   return (
     <div className="page kds-page">
-      {/* Visual-only notification flash (no audio chime) */}
+      {/* Visual-only notification flash when a new order arrives via SSE */}
       {silentAlertNotice && (
         <div className="kds-silent-flash-banner">
           <span className="flash-beacon">●</span>
           <span>{silentAlertNotice}</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="auth-alert auth-alert-error" style={{ marginBottom: '16px' }}>
+          <span>⚠️</span>
+          <div>{error}</div>
         </div>
       )}
 
@@ -116,19 +151,17 @@ export default function KitchenKDS() {
           <span className="eyebrow">BACK OF HOUSE | KITCHEN DISPLAY SYSTEM</span>
           <h1>Cook / Kitchen Display</h1>
           <p className="page-desc">
-            Live queue lines for QUEUED and COOKING items (idx_oi_kitchen_queue). Tap cards to advance.
+            Real-time queue streamed via SSE from PostgreSQL orders. Tap dishes to advance cooking status.
           </p>
         </div>
       </div>
 
-      {/* Stats and Sync Bar */}
+      {/* Stats and Live SSE Bar */}
       <KitchenStatsBar
         tickets={tickets}
-        pollSeconds={pollSeconds}
-        nextRefreshIn={countdown}
-        onToggleInterval={s => setPollSeconds(s)}
-        onSimulateTicket={handleSimulateIncoming}
-        onReset={handleReset}
+        sseConnected={sseConnected}
+        loading={loading}
+        onSyncNow={handleSyncNow}
       />
 
       {/* Status & Type Filter Tabs */}
@@ -140,22 +173,28 @@ export default function KitchenKDS() {
       />
 
       {/* Large Ticket Cards Grid */}
-      {filteredTickets.length === 0 ? (
+      {loading && tickets.length === 0 ? (
+        <div className="empty-kds-state">
+          <h3>Connecting to Kitchen Stream...</h3>
+          <p>Loading active orders from database.</p>
+        </div>
+      ) : filteredTickets.length === 0 ? (
         <div className="empty-kds-state">
           <h3>Kitchen Queue is Clear</h3>
-          <p>No tickets currently in this view. Click "Push New Order" to simulate incoming kitchen tasks.</p>
-          <button type="button" className="btn-simulate-ticket" onClick={handleSimulateIncoming}>
-            Push New Order Ticket
+          <p>No active tickets match the current filter. New customer and POS orders will appear here automatically.</p>
+          <button type="button" className="btn-ghost-sm" onClick={handleSyncNow}>
+            Sync Now
           </button>
         </div>
       ) : (
         <div className="kds-cards-grid">
           {filteredTickets.map(ticket => (
             <TicketCard
-              key={ticket.ticketId}
+              key={ticket.orderId}
               ticket={ticket}
               isNew={ticket.ticketId === newTicketId}
-              onAdvanceItem={handleAdvanceItem}
+              busy={busyOrderId === ticket.orderId}
+              onAdvanceItem={itemId => handleAdvanceItem(ticket.orderId, itemId)}
               onBumpTicket={handleBumpTicket}
             />
           ))}

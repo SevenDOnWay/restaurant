@@ -1,102 +1,159 @@
-import {
-  initialKitchenTickets,
-  type KitchenTicket,
-  type KitchenLineItem,
-  type KitchenItemStatus,
-} from './mockData'
+import { api } from '../api'
+import type { KitchenTicket } from '../types/restaurant'
 
-const KITCHEN_KEY = 'hb_mock_kitchen_tickets'
+export async function getKitchenTickets(): Promise<KitchenTicket[]> {
+  return await api<KitchenTicket[]>('/kitchen/tickets')
+}
 
-export function getKitchenTickets(): KitchenTicket[] {
-  const cached = localStorage.getItem(KITCHEN_KEY)
-  if (cached) {
+export async function advanceLineItemStatus(itemId: string): Promise<KitchenTicket[]> {
+  return await api<KitchenTicket[]>(`/kitchen/items/${itemId}/advance`, {
+    method: 'PATCH',
+  })
+}
+
+export async function bumpEntireTicket(orderId: string): Promise<KitchenTicket[]> {
+  return await api<KitchenTicket[]>(`/kitchen/tickets/${orderId}/bump`, {
+    method: 'POST',
+  })
+}
+
+export type KitchenStreamCallbacks = {
+  onTickets: (tickets: KitchenTicket[]) => void
+  onStatusChange?: (connected: boolean) => void
+  onError?: (message: string) => void
+}
+
+/** Subscribes to /api/kitchen/stream via fetch so Authorization header works without exposing JWT in URLs. */
+export function subscribeKitchenStream({
+  onTickets,
+  onStatusChange,
+  onError,
+}: KitchenStreamCallbacks): () => void {
+  const controller = new AbortController()
+  let reconnectTimer: number | null = null
+  let stopped = false
+
+  async function tryRefreshToken(): Promise<string | null> {
+    const refreshToken = localStorage.getItem('refreshToken')
+    if (!refreshToken) return null
     try {
-      return JSON.parse(cached)
+      const refreshRes = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+        signal: controller.signal,
+      })
+      if (!refreshRes.ok) return null
+      const data = await refreshRes.json()
+      localStorage.setItem('token', data.token)
+      if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken)
+      return data.token
     } catch {
-      // fallback
+      return null
     }
   }
-  return initialKitchenTickets
-}
 
-export function saveKitchenTickets(tickets: KitchenTicket[]): void {
-  localStorage.setItem(KITCHEN_KEY, JSON.stringify(tickets))
-}
-
-export function advanceLineItemStatus(ticketId: string, itemId: string): KitchenTicket[] {
-  const tickets = getKitchenTickets()
-  const nextStatusMap: Record<KitchenItemStatus, KitchenItemStatus> = {
-    QUEUED: 'COOKING',
-    COOKING: 'READY',
-    READY: 'READY',
+  function scheduleReconnect() {
+    if (stopped || controller.signal.aborted) return
+    reconnectTimer = window.setTimeout(() => {
+      connect()
+    }, 3000)
   }
 
-  const updated = tickets.map(t => {
-    if (t.ticketId !== ticketId) return t
-    const updatedItems = t.items.map(item => {
-      if (item.id !== itemId) return item
-      const nextStatus = nextStatusMap[item.status]
-      return {
-        ...item,
-        status: nextStatus,
-        startedAt: nextStatus === 'COOKING' ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : item.startedAt,
+  async function connect(retriedAuth = false) {
+    if (stopped || controller.signal.aborted) return
+    const token = localStorage.getItem('token')
+
+    try {
+      const res = await fetch('/api/kitchen/stream', {
+        method: 'GET',
+        headers: {
+          Accept: 'text/event-stream',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        signal: controller.signal,
+      })
+
+      if (res.status === 401 && !retriedAuth) {
+        const refreshed = await tryRefreshToken()
+        if (refreshed) {
+          return connect(true)
+        }
+        window.dispatchEvent(new Event('auth:logout'))
+        onStatusChange?.(false)
+        onError?.('Session expired. Please log in again.')
+        return
       }
-    })
-    return { ...t, items: updatedItems }
-  })
 
-  saveKitchenTickets(updated)
-  return updated
-}
+      if (!res.ok || !res.body) {
+        onStatusChange?.(false)
+        onError?.(`Stream error (${res.status})`)
+        scheduleReconnect()
+        return
+      }
 
-export function bumpEntireTicket(ticketId: string): KitchenTicket[] {
-  const tickets = getKitchenTickets()
-  const updated = tickets.map(t => {
-    if (t.ticketId !== ticketId) return t
-    const readyItems = t.items.map(item => ({ ...item, status: 'READY' as const }))
-    return { ...t, items: readyItems }
-  })
-  saveKitchenTickets(updated)
-  return updated
-}
+      onStatusChange?.(true)
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder('utf-8')
+      let buffer = ''
 
-export function simulateIncomingTicket(): { newTicket: KitchenTicket; allTickets: KitchenTicket[] } {
-  const tickets = getKitchenTickets()
-  const newNum = Math.floor(200 + Math.random() * 800)
-  const tables = ['T02', 'T05', 'T07', 'T11', 'Bar-1']
-  const randomTable = tables[Math.floor(Math.random() * tables.length)]
+      while (!stopped) {
+        const { done, value } = await reader.read()
+        if (done) break
 
-  const sampleItems: Array<Omit<KitchenLineItem, 'id'>> = [
-    { dishName: 'Classic Cheeseburger', quantity: 2, modifiers: 'Extra cheese, no onions', status: 'QUEUED' },
-    { dishName: 'Crispy Fried Chicken (2 pcs)', quantity: 1, modifiers: 'Extra spicy crunch', status: 'QUEUED' },
-    { dishName: 'Golden Truffle French Fries', quantity: 2, modifiers: 'Sauce on side', status: 'QUEUED' },
-    { dishName: 'Double Bacon Burger', quantity: 1, modifiers: 'Well done patty', status: 'QUEUED' },
-  ]
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n')
+        let boundary = buffer.indexOf('\n\n')
+        while (boundary !== -1) {
+          const rawEvent = buffer.slice(0, boundary)
+          buffer = buffer.slice(boundary + 2)
+          handleRawEvent(rawEvent)
+          boundary = buffer.indexOf('\n\n')
+        }
+      }
 
-  const pickedCount = 1 + Math.floor(Math.random() * 3)
-  const picked = sampleItems.slice(0, pickedCount).map((it, idx) => ({
-    ...it,
-    id: `ki-sim-${Date.now()}-${idx}`,
-  }))
-
-  const newTicket: KitchenTicket = {
-    ticketId: `K-${newNum}`,
-    orderId: `ord-${Math.floor(100 + Math.random() * 900)}`,
-    tableNumber: randomTable,
-    orderType: Math.random() > 0.3 ? 'DINE_IN' : 'TAKEAWAY',
-    createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    elapsedMinutes: 0,
-    urgency: 'NORMAL',
-    serverName: 'Jenny',
-    items: picked,
+      onStatusChange?.(false)
+      scheduleReconnect()
+    } catch (err) {
+      if (stopped || controller.signal.aborted) return
+      onStatusChange?.(false)
+      onError?.(err instanceof Error ? err.message : 'Kitchen SSE connection lost')
+      scheduleReconnect()
+    }
   }
 
-  const allTickets = [newTicket, ...tickets]
-  saveKitchenTickets(allTickets)
-  return { newTicket, allTickets }
-}
+  function handleRawEvent(rawEvent: string) {
+    let eventName = 'message'
+    const dataLines: string[] = []
 
-export function resetKitchenData(): KitchenTicket[] {
-  localStorage.removeItem(KITCHEN_KEY)
-  return initialKitchenTickets
+    for (const line of rawEvent.split('\n')) {
+      if (!line || line.startsWith(':')) continue // skip empty lines and SSE keepalive comments
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim()
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trimStart())
+      }
+    }
+
+    if (dataLines.length === 0) return
+    if (eventName === 'tickets' || eventName === 'message') {
+      try {
+        const parsed = JSON.parse(dataLines.join('\n')) as KitchenTicket[]
+        if (Array.isArray(parsed)) {
+          onTickets(parsed)
+        }
+      } catch {
+        // ignore malformed chunk
+      }
+    }
+  }
+
+  connect()
+
+  return () => {
+    stopped = true
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer)
+    }
+    controller.abort()
+  }
 }

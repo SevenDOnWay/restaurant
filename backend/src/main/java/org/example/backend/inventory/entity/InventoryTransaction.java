@@ -30,9 +30,9 @@ public class InventoryTransaction {
     @Column(name = "type", nullable = false)
     private StockMovementType type;
 
-    @Column(name = "quantity_change", nullable = false)
+    @Column(name = "quantity_change", nullable = false, precision = 14, scale = 3)
     private BigDecimal quantityChange;
-    @Column(name = "quantity_after", nullable = false)
+    @Column(name = "quantity_after", nullable = false, precision = 14, scale = 3)
     private BigDecimal quantityAfter;
     @Column(name = "note")
     private String note;
@@ -40,6 +40,9 @@ public class InventoryTransaction {
     private OffsetDateTime createdAt;
     @Column(name = "created_by")
     private Long createdBy;
+    /** Set by the order workflow on USAGE and RETURN rows; written with SQL, never through JPA. */
+    @Column(name = "order_item_id", insertable = false, updatable = false)
+    private Long orderItemId;
 
     protected InventoryTransaction() {}
 
@@ -62,4 +65,5 @@ public class InventoryTransaction {
     public String getNote() { return note; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public Long getCreatedBy() { return createdBy; }
+    public Long getOrderItemId() { return orderItemId; }
 }

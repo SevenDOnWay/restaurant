@@ -17,7 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
+@Tag(name = "Bookings", description = "Table reservations and delivery requests. Public. Errors here use the shape {timestamp, status, message, errors}.")
 @RestController
 @RequestMapping("/api/bookings")
 public class BookingController {
@@ -28,6 +33,10 @@ public class BookingController {
         this.bookingService = bookingService;
     }
 
+    @Operation(summary = "Reserve a table", description = "Public. When an access token is sent, the reservation is linked to that account.")
+    @ApiResponse(responseCode = "201", description = "Reserved")
+    @ApiResponse(responseCode = "409", description = "No table free for that time and area")
+    @SecurityRequirements
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TableReservationResponse createTableReservation(
@@ -40,6 +49,9 @@ public class BookingController {
         return bookingService.createTableReservation(request, userEmail);
     }
 
+    @Operation(summary = "My reservations", description = "Reservations of the logged-in user.")
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "401", description = "Not logged in")
     @GetMapping("/my")
     public List<TableReservationResponse> getMyReservations(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()
@@ -49,6 +61,9 @@ public class BookingController {
         return bookingService.getCustomerReservations(authentication.getName());
     }
 
+    @Operation(summary = "Request a delivery", description = "Public delivery request with 1-30 product lines.")
+    @ApiResponse(responseCode = "201", description = "Created")
+    @SecurityRequirements
     @PostMapping("/delivery")
     @ResponseStatus(HttpStatus.CREATED)
     public DeliveryOrderResponse createDeliveryOrder(

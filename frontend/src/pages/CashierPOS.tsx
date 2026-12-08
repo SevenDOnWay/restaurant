@@ -15,6 +15,7 @@ import {
   seatReservation,
   getUnpaidOrders,
   payOrder,
+  cancelOrder,
   resetPosData,
   createOrder,
 } from '../services/posService'
@@ -24,7 +25,7 @@ import type {
   UnpaidOrder,
   TableStatus,
   PaymentMethod,
-} from '../services/mockData'
+} from '../types/restaurant'
 
 type View = 'TABLES' | 'MENU' | 'UNPAID' | 'RESERVATIONS'
 
@@ -176,6 +177,21 @@ export default function CashierPOS() {
     }
   }
 
+  async function handleCancelOrder(order: UnpaidOrder) {
+    if (!window.confirm(`Cancel order #${order.orderId} for Table ${order.tableNumber}? This cannot be undone.`)) {
+      return
+    }
+    try {
+      const result = await cancelOrder(order.orderId)
+      setUnpaidOrders(result.unpaidOrders)
+      setTables(result.tables)
+      showNotice(`Order #${order.orderId} cancelled`)
+    } catch (err) {
+      showNotice(`Cancel Error: ${getErrorMessage(err, 'Cancel failed')}`)
+      if (isConflictError(err)) loadData()
+    }
+  }
+
   async function handleReset() {
     try {
       setLoading(true)
@@ -286,7 +302,11 @@ export default function CashierPOS() {
               />
             )}
             {view === 'UNPAID' && (
-              <UnpaidQueue orders={unpaidOrders} onOpenPayment={order => setActivePaymentOrder(order)} />
+              <UnpaidQueue
+                orders={unpaidOrders}
+                onOpenPayment={order => setActivePaymentOrder(order)}
+                onCancel={handleCancelOrder}
+              />
             )}
             {view === 'RESERVATIONS' && (
               <ReservationsSidebar reservations={reservations} onSeat={handleSeatReservation} />
@@ -304,6 +324,7 @@ export default function CashierPOS() {
               onQuantityChange={handleQuantityChange}
               onSend={handleSendOrder}
               onPay={() => setActivePaymentOrder(selectedOrder)}
+              onCancel={() => selectedOrder && handleCancelOrder(selectedOrder)}
               onChangeStatus={status => selectedTableId && handleChangeTableStatus(selectedTableId, status)}
               onAddDishes={() => setView('MENU')}
             />

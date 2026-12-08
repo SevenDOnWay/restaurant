@@ -6,7 +6,7 @@ import {
   restockItem,
   resetLowStock,
 } from '../services/dashboardService'
-import type { LowStockItem } from '../services/mockData'
+import type { LowStockItem } from '../types/restaurant'
 import '../styles/inventory.css'
 
 type SortField = 'stock' | 'reorder' | 'deficit' | 'status' | 'name' | 'category'
@@ -389,7 +389,7 @@ export default function InventoryManagement() {
                   const isHealthy = item.stockQuantity >= item.reorderLevel
                   const ratio = item.reorderLevel > 0 ? item.stockQuantity / item.reorderLevel : 1
                   const isCritical = !isHealthy && ratio <= 0.35
-                  const deficit = !isHealthy ? item.reorderLevel - item.stockQuantity : null
+                  const deficit = !isHealthy ? Number((item.reorderLevel - item.stockQuantity).toFixed(3)) : null
                   const customQty = customQuantities[item.id] ?? 50
 
                   return (

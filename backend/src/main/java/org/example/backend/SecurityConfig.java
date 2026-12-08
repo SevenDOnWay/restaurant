@@ -1,15 +1,21 @@
 package org.example.backend;
 
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 
 import org.example.backend.auth.jwt.JwtAuthFilter;
 import org.example.backend.auth.jwt.JwtService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -62,7 +68,8 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, ObjectMapper objectMapper) throws Exception {
+	public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, ObjectMapper objectMapper,
+			@Value("${app.api-docs.public:false}") boolean apiDocsPublic) throws Exception {
 		http
 				.cors(Customizer.withDefaults())
 				.csrf(csrf -> csrf.disable())
@@ -92,6 +99,14 @@ public class SecurityConfig {
 						.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
 						// React static files
 						.requestMatchers("/", "/index.html", "/assets/**", "/*.svg", "/favicon.ico").permitAll()
+						// API map: the Swagger UI page and its static files load for anyone, but the spec
+						// (the list of endpoints) is ADMIN/MANAGER only unless app.api-docs.public=true
+						.requestMatchers("/swagger-ui.html", "/swagger-ui/**").permitAll()
+						// JSON and YAML forms, whole spec and per group (/v3/api-docs.yaml is not under /v3/api-docs/)
+						.requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml", "/v3/api-docs.yaml/**")
+						.access(apiDocsPublic
+								? (authentication, context) -> new AuthorizationDecision(true)
+								: AuthorityAuthorizationManager.hasAnyRole("ADMIN", "MANAGER"))
 						// Public Auth endpoints
 						.requestMatchers("/api/auth/**").permitAll()
 						// Allow public booking endpoints
@@ -101,6 +116,8 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/menu").permitAll()
 						.requestMatchers("/api/menu-items/**", "/api/categories").hasAnyRole("ADMIN", "MANAGER")
 
+						// Shopping Cart for Customers
+						.requestMatchers("/api/cart/**").hasRole("CUSTOMER")
 						// User administration is ADMIN only
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 

@@ -5,7 +5,7 @@ import type {
   UnpaidOrder,
   TableStatus,
   PaymentMethod,
-} from './mockData'
+} from '../types/restaurant'
 
 export async function getTables(): Promise<RestaurantTable[]> {
   return await api<RestaurantTable[]>('/pos/tables')
@@ -70,6 +70,15 @@ export async function payOrder(
       method: 'POST',
       body: JSON.stringify({ paymentMethod, amountReceived }),
     },
+  )
+}
+
+export async function cancelOrder(
+  orderId: string,
+): Promise<{ unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] }> {
+  return await api<{ unpaidOrders: UnpaidOrder[]; tables: RestaurantTable[] }>(
+    `/pos/orders/${orderId}/cancel`,
+    { method: 'POST' },
   )
 }
 

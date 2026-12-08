@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { LowStockItem } from '../../services/mockData'
+import type { LowStockItem } from '../../types/restaurant'
 
 type Props = {
   items: LowStockItem[]
@@ -64,7 +64,7 @@ export default function LowStockAlerts({ items, onRestock, onReset }: Props) {
               const isHealthy = item.stockQuantity >= item.reorderLevel
               const ratio = item.reorderLevel > 0 ? item.stockQuantity / item.reorderLevel : 1
               const isCritical = !isHealthy && ratio <= 0.35
-              const deficit = !isHealthy ? item.reorderLevel - item.stockQuantity : null
+              const deficit = !isHealthy ? Number((item.reorderLevel - item.stockQuantity).toFixed(3)) : null
 
               return (
                 <tr key={item.id} className={isCritical ? 'row-critical' : ''}>

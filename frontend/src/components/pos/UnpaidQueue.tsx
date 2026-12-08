@@ -1,11 +1,12 @@
-import type { UnpaidOrder } from '../../services/mockData'
+import type { UnpaidOrder } from '../../types/restaurant'
 
 type Props = {
   orders: UnpaidOrder[]
   onOpenPayment: (order: UnpaidOrder) => void
+  onCancel: (order: UnpaidOrder) => void
 }
 
-export default function UnpaidQueue({ orders, onOpenPayment }: Props) {
+export default function UnpaidQueue({ orders, onOpenPayment, onCancel }: Props) {
   const totalPendingRevenue = orders.reduce((sum, o) => sum + o.total, 0)
 
   return (
@@ -60,13 +61,24 @@ export default function UnpaidQueue({ orders, onOpenPayment }: Props) {
                     <strong className="grand-total-val">{order.total.toLocaleString('vi-VN')}₫</strong>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="pay-btn"
-                  onClick={() => onOpenPayment(order)}
-                >
-                  Settle Bill
-                </button>
+                <div className="ticket-actions">
+                  {order.cancellable && (
+                    <button
+                      type="button"
+                      className="cancel-order-btn"
+                      onClick={() => onCancel(order)}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="pay-btn"
+                    onClick={() => onOpenPayment(order)}
+                  >
+                    Settle Bill
+                  </button>
+                </div>
               </div>
             </div>
           ))}

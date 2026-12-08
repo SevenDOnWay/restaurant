@@ -31,9 +31,9 @@ public class Ingredient {
     private String category;
     @Column(name = "unit")
     private String unit;
-    @Column(name = "stock_quantity")
+    @Column(name = "stock_quantity", precision = 14, scale = 3)
     private BigDecimal stockQuantity = BigDecimal.ZERO;
-    @Column(name = "reorder_level")
+    @Column(name = "reorder_level", precision = 14, scale = 3)
     private BigDecimal reorderLevel = BigDecimal.ZERO;
     @Column(name = "cost_per_unit")
     private BigDecimal costPerUnit = BigDecimal.ZERO;

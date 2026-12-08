@@ -7,6 +7,7 @@ erDiagram
     menu_items ||--o{ cart_items : "menu_item_id"
     menu_items ||--o{ menu_item_ingredients : "menu_item_id"
     menu_items ||--o{ order_items : "menu_item_id"
+    order_items |o--o{ inventory_transactions : "order_item_id"
     order_items ||--o| reviews : "order_item_id"
     orders |o--o| carts : "order_id"
     orders ||--o| order_deliveries : "order_id"
@@ -128,6 +129,7 @@ erDiagram
         numeric quantity_change
         varchar type
         bigint ingredient_id "ref ingredients, no DB FK"
+        bigint order_item_id FK "nullable"
     }
     menu_item_ingredients {
         bigint menu_item_id PK,FK
