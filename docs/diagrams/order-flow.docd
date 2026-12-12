@@ -1,0 +1,31 @@
+# Data flow for one order (section 3.1.3). Badge numbers match the numbered steps in the text.
+# Rebuild with:  npm run diagrams
+page letter
+title "Data flow for one order"
+rowgap 96
+
+row
+  react "React interface"  sub "Customer or cashier"   blue round
+  _
+  kds   "Kitchen screens"  sub "Every connected display" blue round
+
+row
+  sec   "Spring Security"  sub "API: validate JWT, check role"            green step 2
+  ctrl  "Order controller" sub "JSON body to request DTO, @Valid"    green step 3
+  svc   "Order service"    sub "@Transactional: check and reduce stock, save order" green step 4
+
+row
+  _
+  smtp  "SMTP server"      sub "Confirmation email"   ext orange
+  db    "PostgreSQL"       sub "Stock, orders, order items" db purple
+
+react -> sec  "POST + JWT" step 1
+sec   -> ctrl
+ctrl  -> svc
+svc   <-> db  "one transaction"
+svc   --> react "No stock: roll back, 409 Conflict" red step 5
+svc   -> react  "201 Created + order data" green step 8
+svc   --> kds  "After commit: SSE push" green step 6
+svc   --> smtp "After commit: email (failure only logged)" orange step 7
+
+caption "Steps 6 and 7 run only after the transaction commits, so a failed email never undoes a saved order."

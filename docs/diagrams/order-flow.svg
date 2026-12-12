@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="624" height="465" viewBox="0 0 624 465" font-family="Arial, Helvetica, sans-serif"><defs><marker id="arrow-5F6368" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5F6368"/></marker><marker id="arrow-D93025" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#D93025"/></marker><marker id="arrow-188038" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#188038"/></marker><marker id="arrow-E37400" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#E37400"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><line x1="114.7" y1="104.0" x2="114.7" y2="192.0" stroke="#5F6368" stroke-width="1.5" marker-end="url(#arrow-5F6368)"/>
+<line x1="203.3" y1="228.0" x2="223.3" y2="228.0" stroke="#5F6368" stroke-width="1.5" marker-end="url(#arrow-5F6368)"/>
+<line x1="400.7" y1="228.0" x2="420.7" y2="228.0" stroke="#5F6368" stroke-width="1.5" marker-end="url(#arrow-5F6368)"/>
+<line x1="509.3" y1="264.0" x2="509.3" y2="352.0" stroke="#5F6368" stroke-width="1.5" marker-end="url(#arrow-5F6368)" marker-start="url(#arrow-5F6368)"/>
+<line x1="426.0" y1="187.1" x2="185.8" y2="94.0" stroke="#D93025" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow-D93025)"/>
+<line x1="420.2" y1="202.0" x2="180.0" y2="108.9" stroke="#188038" stroke-width="1.5" marker-end="url(#arrow-188038)"/>
+<line x1="509.3" y1="192.0" x2="509.3" y2="104.0" stroke="#188038" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow-188038)"/>
+<line x1="466.2" y1="262.5" x2="352.6" y2="353.5" stroke="#E37400" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow-E37400)"/>
+<rect x="30" y="50" width="169.33333333333334" height="50" rx="18" fill="#E8F0FE" stroke="#1A73E8" stroke-width="1.5"/>
+<text x="114.66666666666667" y="72.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">React interface</text>
+<text x="114.66666666666667" y="87.0" text-anchor="middle" font-size="11" fill="#5F6368">Customer or cashier</text>
+<rect x="424.6666666666667" y="50" width="169.33333333333334" height="50" rx="18" fill="#E8F0FE" stroke="#1A73E8" stroke-width="1.5"/>
+<text x="509.33333333333337" y="72.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">Kitchen screens</text>
+<text x="509.33333333333337" y="87.0" text-anchor="middle" font-size="11" fill="#5F6368">Every connected display</text>
+<rect x="30" y="196" width="169.33333333333334" height="64" rx="6" fill="#E6F4EA" stroke="#188038" stroke-width="1.5"/>
+<text x="114.66666666666667" y="218.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">Spring Security</text>
+<text x="114.66666666666667" y="233.0" text-anchor="middle" font-size="11" fill="#5F6368">API: validate JWT, check</text>
+<text x="114.66666666666667" y="247.0" text-anchor="middle" font-size="11" fill="#5F6368">role</text>
+<circle cx="32.0" cy="198.0" r="9" fill="#188038" stroke="#fff" stroke-width="1.5"/><text x="32.0" y="202.0" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">2</text>
+<rect x="227.33333333333331" y="196" width="169.33333333333334" height="64" rx="6" fill="#E6F4EA" stroke="#188038" stroke-width="1.5"/>
+<text x="312" y="218.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">Order controller</text>
+<text x="312" y="233.0" text-anchor="middle" font-size="11" fill="#5F6368">JSON body to request DTO,</text>
+<text x="312" y="247.0" text-anchor="middle" font-size="11" fill="#5F6368">@Valid</text>
+<circle cx="229.3" cy="198.0" r="9" fill="#188038" stroke="#fff" stroke-width="1.5"/><text x="229.3" y="202.0" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">3</text>
+<rect x="424.6666666666667" y="196" width="169.33333333333334" height="64" rx="6" fill="#E6F4EA" stroke="#188038" stroke-width="1.5"/>
+<text x="509.33333333333337" y="218.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">Order service</text>
+<text x="509.33333333333337" y="233.0" text-anchor="middle" font-size="11" fill="#5F6368">@Transactional: check and</text>
+<text x="509.33333333333337" y="247.0" text-anchor="middle" font-size="11" fill="#5F6368">reduce stock, save order</text>
+<circle cx="426.7" cy="198.0" r="9" fill="#188038" stroke="#fff" stroke-width="1.5"/><text x="426.7" y="202.0" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">4</text>
+<rect x="227.33333333333331" y="356" width="169.33333333333334" height="60" rx="6" fill="#FEF3E0" stroke="#E37400" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="312" y="383.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">SMTP server</text>
+<text x="312" y="398.0" text-anchor="middle" font-size="11" fill="#5F6368">Confirmation email</text>
+<path d="M424.6666666666667,363 v46 a84.66666666666667,7 0 0 0 169.33333333333334,0 v-46" fill="#F3E8FD" stroke="#8430CE" stroke-width="1.5"/><ellipse cx="509.33333333333337" cy="363" rx="84.66666666666667" ry="7" fill="#F3E8FD" stroke="#8430CE" stroke-width="1.5"/>
+<text x="509.33333333333337" y="388.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">PostgreSQL</text>
+<text x="509.33333333333337" y="403.0" text-anchor="middle" font-size="11" fill="#5F6368">Stock, orders, order items</text>
+<rect x="65.7" y="138.0" width="98.0" height="20" rx="3" fill="#fff" fill-opacity="0.92"/><circle cx="76.7" cy="148.0" r="9" fill="#5F6368" stroke="#fff" stroke-width="1.5"/><text x="76.7" y="152.0" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">1</text><text x="125.7" y="152.5" text-anchor="middle" font-size="11" fill="#202124">POST + JWT</text>
+<rect x="467.6" y="299.5" width="83.5" height="17" rx="3" fill="#fff" fill-opacity="0.92"/><text x="509.3" y="312.5" text-anchor="middle" font-size="11" fill="#202124">one transaction</text>
+<rect x="337.7" y="130.5" width="191.6" height="20" rx="3" fill="#fff" fill-opacity="0.92"/><circle cx="348.7" cy="140.5" r="9" fill="#D93025" stroke="#fff" stroke-width="1.5"/><text x="348.7" y="144.5" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">5</text><text x="444.5" y="145.0" text-anchor="middle" font-size="11" fill="#D93025">No stock: roll back, 409 Conflict</text>
+<rect x="162.3" y="164.1" width="154.0" height="20" rx="3" fill="#fff" fill-opacity="0.92"/><circle cx="173.3" cy="174.1" r="9" fill="#188038" stroke="#fff" stroke-width="1.5"/><text x="173.3" y="178.1" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">8</text><text x="250.3" y="178.6" text-anchor="middle" font-size="11" fill="#188038">201 Created + order data</text>
+<rect x="433.6" y="155.6" width="151.5" height="20" rx="3" fill="#fff" fill-opacity="0.92"/><circle cx="444.6" cy="165.6" r="9" fill="#188038" stroke="#fff" stroke-width="1.5"/><text x="444.6" y="169.6" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">6</text><text x="520.3" y="170.1" text-anchor="middle" font-size="11" fill="#188038">After commit: SSE push</text>
+<rect x="191.7" y="293.0" width="193.0" height="30" rx="3" fill="#fff" fill-opacity="0.92"/><circle cx="202.7" cy="308.0" r="9" fill="#E37400" stroke="#fff" stroke-width="1.5"/><text x="202.7" y="312.0" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">7</text><text x="299.2" y="306.0" text-anchor="middle" font-size="11" fill="#E37400">After commit: email (failure only</text><text x="299.2" y="319.0" text-anchor="middle" font-size="11" fill="#E37400">logged)</text>
+<text x="16" y="32" font-size="16" font-weight="bold" fill="#202124">Data flow for one order</text>
+<text x="312" y="449" text-anchor="middle" font-size="11" font-style="italic" fill="#5F6368">Steps 6 and 7 run only after the transaction commits, so a failed email never undoes a saved order.</text></svg>

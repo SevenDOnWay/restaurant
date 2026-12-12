@@ -1,0 +1,28 @@
+# ER diagram, part 3 of 4: orders, carts and payments.
+# Tables, keys and relationships are read from database/er.mmd. Rebuild with:  npm run diagrams
+page letter
+title "ER diagram 3/4: orders, carts and payments"
+er "../../database/er.mmd"
+legend
+
+row
+  reservations       ref
+  restaurant_tables  ref
+  users              ref
+
+row
+  order_deliveries   green
+  orders             green
+  payments           green
+
+row
+  reviews            green
+  order_items        green
+  carts              blue
+
+row
+  users2 "users"     ref
+  menu_items         ref
+  cart_items         blue
+
+caption "Grey dashed tables are defined on another page; users is drawn twice to keep lines short."

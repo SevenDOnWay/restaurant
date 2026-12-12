@@ -1,0 +1,30 @@
+# ER diagram, part 4 of 4: reservations, tables and legacy delivery tables.
+# Tables, keys and relationships are read from database/er.mmd. Rebuild with:  npm run diagrams
+page letter
+title "ER diagram 4/4: reservations and tables"
+er "../../database/er.mmd"
+legend
+
+row
+  _
+  users               ref
+  _
+
+row
+  reservations        red
+  reservation_tables  red
+  restaurant_tables   red
+
+row
+  _
+  orders              ref
+  _
+
+row
+  delivery_orders       gray
+  _
+  delivery_order_items  gray
+
+group "Legacy delivery tables (no database foreign keys)" : delivery_orders delivery_order_items
+
+caption "Grey dashed tables are defined on another page. Dashed line: mapped in JPA, no database foreign key (FK*)."

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="624" height="471" viewBox="0 0 624 471" font-family="Arial, Helvetica, sans-serif"><defs><marker id="arrow-5F6368" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5F6368"/></marker><marker id="arrow-188038" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#188038"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><line x1="192.0" y1="120.8" x2="276.9" y2="205.2" stroke="#5F6368" stroke-width="1.5" marker-end="url(#arrow-5F6368)"/>
+<line x1="426.4" y1="115.1" x2="341.4" y2="199.5" stroke="#5F6368" stroke-width="1.5" marker-end="url(#arrow-5F6368)"/>
+<line x1="352.7" y1="210.9" x2="437.6" y2="126.5" stroke="#188038" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow-188038)"/>
+<line x1="278.1" y1="274.9" x2="196.0" y2="359.1" stroke="#5F6368" stroke-width="1.5" marker-end="url(#arrow-5F6368)"/>
+<line x1="345.9" y1="274.9" x2="428.0" y2="359.1" stroke="#5F6368" stroke-width="1.5" marker-end="url(#arrow-5F6368)"/>
+<rect x="44" y="68" width="240" height="50" rx="18" fill="#E8F0FE" stroke="#1A73E8" stroke-width="1.5"/>
+<text x="164" y="90.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">React frontend</text>
+<text x="164" y="105.0" text-anchor="middle" font-size="11" fill="#5F6368">Customer, cashier and admin screens</text>
+<rect x="340" y="68" width="240" height="50" rx="18" fill="#E8F0FE" stroke="#1A73E8" stroke-width="1.5"/>
+<text x="460" y="90.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">Kitchen display</text>
+<text x="460" y="105.0" text-anchor="middle" font-size="11" fill="#5F6368">React /kitchen screen</text>
+<rect x="192" y="208" width="240" height="64" rx="6" fill="#E6F4EA" stroke="#188038" stroke-width="1.5"/>
+<text x="312" y="230.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">Spring Boot API</text>
+<text x="312" y="245.0" text-anchor="middle" font-size="11" fill="#5F6368">REST /api/** and JWT auth; also serves</text>
+<text x="312" y="259.0" text-anchor="middle" font-size="11" fill="#5F6368">the built React bundle</text>
+<path d="M44,369 v46 a120,7 0 0 0 240,0 v-46" fill="#F3E8FD" stroke="#8430CE" stroke-width="1.5"/><ellipse cx="164" cy="369" rx="120" ry="7" fill="#F3E8FD" stroke="#8430CE" stroke-width="1.5"/>
+<text x="164" y="394.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">PostgreSQL</text>
+<text x="164" y="409.0" text-anchor="middle" font-size="11" fill="#5F6368">Neon, TLS</text>
+<rect x="340" y="362" width="240" height="60" rx="6" fill="#FEF3E0" stroke="#E37400" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="460" y="389.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#202124">SMTP server</text>
+<text x="460" y="404.0" text-anchor="middle" font-size="11" fill="#5F6368">e.g. Gmail; order emails</text>
+<rect x="161.2" y="154.5" width="146.5" height="17" rx="3" fill="#fff" fill-opacity="0.92"/><text x="234.5" y="167.5" text-anchor="middle" font-size="11" fill="#202124">REST / JSON over HTTPS</text>
+<rect x="266.7" y="132.0" width="119.7" height="17" rx="3" fill="#fff" fill-opacity="0.92"/><text x="326.5" y="145.0" text-anchor="middle" font-size="11" fill="#202124">REST: advance, bump</text>
+<rect x="409.7" y="160.2" width="133.3" height="17" rx="3" fill="#fff" fill-opacity="0.92"/><text x="476.4" y="173.2" text-anchor="middle" font-size="11" fill="#188038">SSE: /api/kitchen/stream</text>
+<rect x="155.6" y="308.5" width="162.9" height="17" rx="3" fill="#fff" fill-opacity="0.92"/><text x="237.0" y="321.5" text-anchor="middle" font-size="11" fill="#202124">JDBC, HikariCP pool (max 10)</text>
+<rect x="322.4" y="308.5" width="129.1" height="17" rx="3" fill="#fff" fill-opacity="0.92"/><text x="387.0" y="321.5" text-anchor="middle" font-size="11" fill="#202124">SMTP 587, STARTTLS</text>
+<text x="16" y="32" font-size="16" font-weight="bold" fill="#202124">Restaurant system architecture</text>
+<text x="16" y="60" font-size="10" font-weight="bold" letter-spacing="0.6" fill="#5F6368">BROWSERS</text>
+<text x="16" y="200" font-size="10" font-weight="bold" letter-spacing="0.6" fill="#5F6368">RENDER: ONE DOCKER WEB SERVICE</text>
+<text x="16" y="354" font-size="10" font-weight="bold" letter-spacing="0.6" fill="#5F6368">MANAGED SERVICES</text>
+<text x="312" y="455" text-anchor="middle" font-size="11" font-style="italic" fill="#5F6368">The React app is built into the Spring Boot jar, so one container serves both the UI and /api.</text></svg>
