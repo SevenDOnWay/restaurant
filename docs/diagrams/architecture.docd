@@ -1,0 +1,22 @@
+# System architecture. Rebuild with:  npm run diagrams
+page letter
+title "Restaurant system architecture"
+
+row "Browsers"
+  spa  "React frontend"  sub "Customer, cashier and admin screens"  blue round
+  kds  "Kitchen display" sub "React /kitchen screen"                blue round
+
+row "Render: one Docker web service"
+  api  "Spring Boot API" sub "REST /api/** and JWT auth; also serves the built React bundle"  green
+
+row "Managed services"
+  db   "PostgreSQL"   sub "Neon, TLS"                   db purple
+  smtp "SMTP server"  sub "e.g. Gmail; order emails"    ext orange
+
+spa  -> api  "REST / JSON over HTTPS"
+kds  -> api  "REST: advance, bump"
+api  --> kds "SSE: /api/kitchen/stream"  green
+api  -> db   "JDBC, HikariCP pool (max 10)"
+api  -> smtp "SMTP 587, STARTTLS"
+
+caption "The React app is built into the Spring Boot jar, so one container serves both the UI and /api."

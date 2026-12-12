@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "diagrams": "node tools/docdiagram/docdiagram.mjs docs/diagrams"
+  },
   "dependencies": {
     "recharts": "^3.11.3"
   }

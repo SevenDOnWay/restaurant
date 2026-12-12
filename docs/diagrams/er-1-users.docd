@@ -1,0 +1,23 @@
+# ER diagram, part 1 of 4: users and access control.
+# Tables, keys and relationships are read from database/er.mmd. Rebuild with:  npm run diagrams
+page letter
+title "ER diagram 1/4: users and access"
+er "../../database/er.mmd"
+legend
+
+row
+  permissions       blue
+  role_permissions  blue
+  roles             blue
+
+row
+  refresh_tokens    teal
+  users             teal
+  customer_profiles teal
+
+row
+  _
+  staff_profiles    teal
+  _
+
+caption "PK primary key, FK foreign key, UK unique. created_by / updated_by audit links to users are not drawn."

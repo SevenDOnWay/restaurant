@@ -39,7 +39,9 @@ restaurant/
 ├── docs/
 │   ├── API.md             REST API reference
 │   ├── DEPLOYMENT.md      Docker, Render and database deployment
+│   ├── diagrams/          DocDiagram sources (.docd) and rendered SVG/PNG
 │   └── CONTRIBUTING.md    branches, commits and coding standards
+├── tools/docdiagram/     diagram compiler sized for Google Docs (npm run diagrams)
 ├── Dockerfile             3-stage build: frontend → backend jar → JRE runtime
 ├── docker-compose.yml     run locally against Neon or a local Postgres
 └── .env.example           environment variables template
@@ -183,4 +185,6 @@ Run the app (step 3a), keep the backend log in view, and use a testing provider:
 - [API reference](docs/API.md)
 - [Deployment guide](docs/DEPLOYMENT.md)
 - [Contributing and coding standards](docs/CONTRIBUTING.md)
-- [Database ER diagram](database/er.mmd)
+- [Architecture diagram](docs/diagrams/architecture.svg) (source: [architecture.docd](docs/diagrams/architecture.docd); PNG for Google Docs alongside, see [DocDiagram](tools/docdiagram/README.md))
+- [Order data-flow diagram](docs/diagrams/order-flow.svg)
+- Database ER diagram: [users](docs/diagrams/er-1-users.svg), [menu and inventory](docs/diagrams/er-2-menu.svg), [orders and payments](docs/diagrams/er-3-orders.svg), [reservations](docs/diagrams/er-4-reservations.svg) (generated from [database/er.mmd](database/er.mmd))

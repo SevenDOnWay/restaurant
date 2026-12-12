@@ -1,0 +1,23 @@
+# ER diagram, part 2 of 4: menu and inventory.
+# Tables, keys and relationships are read from database/er.mmd. Rebuild with:  npm run diagrams
+page letter
+title "ER diagram 2/4: menu and inventory"
+er "../../database/er.mmd"
+legend
+
+row
+  categories              orange
+  cart_items              ref
+  suppliers               purple
+
+row
+  menu_items              orange
+  menu_item_ingredients   orange
+  ingredients             purple
+
+row
+  order_items             ref
+  inventory_transactions  purple
+  _
+
+caption "Grey dashed tables are defined on another page. Dashed line: mapped in JPA, no database foreign key (FK*)."
